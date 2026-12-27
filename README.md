@@ -49,8 +49,9 @@ Remove the old folder, change `ensure graverobbing` to `ensure cr_graverobbing`,
 ## Playing
 
 - At night in a cemetery, use ox_target on a headstone, or use the shovel from your inventory while facing one.
-- **Digging:** press E when the marker is in the green. Missing hits rock, which makes noise.
+- **Digging:** press E when the marker is in the green. Missing hits rock, which makes noise and can drop soil back into the hole. Difficulty sets how many good hits each scoop needs.
 - **Opening:** press E four times to smash the lid.
+- **The body:** press G at the open coffin to lift it out, then G again to check underneath. Use ox_target on the body to frisk it or take a selfie with it. Frisking pays well, but sometimes the body objects and you get nothing. The selfie always ends badly for your nerves, and either pays out or causes trouble.
 - **Searching:** hold E. After each search you can walk away or go deeper. Going deeper means better loot, more dread and more chance of a witness.
 - If something attacks, you are free to fight or run. Come back to the grave afterwards and carry on.
 - Ghosts cannot be shot. Hold a flashlight beam on them, or outrun them.
@@ -63,6 +64,7 @@ Members of `group.admin` can use it. Changes apply straight away and are stored 
 |---|---|
 | Overview | Who is robbing right now, cooldowns |
 | General | Tools, night hours, difficulty, cooldowns, hourly limit, shovel wear |
+| Difficulty | Skill test: timing window, marker speed, hits per scoop and miss penalty, with Easy to Brutal presets |
 | Loot | Items, amounts, weights with live odds, tiers, greed bonus |
 | Police | Minimum police, chance per step, delay, location blur, dispatch system |
 | Scares | Chance and weight of each scare, zombie and ghost strength, whether they can kill, and buttons to try each one on yourself |

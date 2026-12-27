@@ -186,12 +186,20 @@ function fields(section, values) {
 }
 
 const LEAD = {
+  difficulty: 'How hard the digging skill test is. Pick a level or set your own, then save.',
   general: 'Tools, timing and limits. Changes apply to everyone as soon as you save.',
   police: 'What it takes for officers to hear about it. Only one roll per step, so these add up over a grave.',
   scares: 'Weights are relative: a scare with weight 30 is three times as likely as one with weight 10.',
   mind: 'Each grave leaves some of its dread behind as torment. Too much torment and the character starts hallucinating until they take antipsychotics.',
   immersion: 'How much of the show players get.',
 };
+
+const LEVELS = [
+  ['Easy', { sweetSpot: 17, sweeps: 1, hits: 1, penalty: 0 }],
+  ['Medium', { sweetSpot: 13, sweeps: 1.5, hits: 1, penalty: 0 }],
+  ['Hard', { sweetSpot: 9, sweeps: 2, hits: 2, penalty: 1 }],
+  ['Brutal', { sweetSpot: 6, sweeps: 3, hits: 3, penalty: 2 }],
+];
 
 const PREVIEWS = [['jumpscare', 'Jump scare'], ['zombies', 'The dead rise'], ['ghost', 'Ghost hunt'], ['blackout', 'Pulled under'], ['actor', 'Vinewood Zombie'], ['whisper', 'Whisper'], ['knock', 'Knocking'], ['steps', 'Footsteps'], ['apparition', 'Apparition'], ['crows', 'Crows'], ['light', 'Lantern dies'], ['double', 'Your double'], ['mourners', 'The mourners'], ['warp', 'Warped vision'], ['passenger', 'Passenger (in a car)'], ['haunt', 'Followed home']];
 
@@ -217,6 +225,7 @@ const pages = {
     if (loot.error) return false;
     data.settings.lootRules = rules.values; data.loot = loot.loot; return true;
   }, render: renderLoot },
+  difficulty: section('difficulty', () => [el('h3', {}, 'Set a level'), el('div', { class: 'tools' }, LEVELS.map(([label, values]) => el('button', { class: 'quiet', onclick: () => { Object.assign(draft, values); setDirty(true); draw(); } }, label)))]),
   police: section('police'),
   scares: section('scares', () => [el('h3', {}, 'Try one on yourself'), el('p', { class: 'lead' }, 'Closes this panel and plays the scare with the last saved settings. Only you will see it.'),
     el('div', { class: 'tools' }, PREVIEWS.map(([name, label]) => el('button', { class: 'quiet', onclick: () => post('preview', { name }) }, label)))]),

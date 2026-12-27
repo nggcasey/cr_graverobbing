@@ -301,11 +301,12 @@ local major = {}
 
 ---Holds on the coffin in silence, then puts a face in the camera.
 function major.jumpscare(ctx)
-    local models = FX.models(assets.peds.zombies)
+    local models = ctx.model and { ctx.model } or FX.models(assets.peds.zombies)
     if #models == 0 then return minor.whisper() end
 
     local ped = cache.ped
     local target, scene = graveSpot(ctx)
+    target = ctx.at or target
     local eye = GetPedBoneCoords(ped, 31086, 0.0, 0.0, 0.0)
     local look = target + vec3(0.0, 0.0, 0.15)
     local direction = look - eye
@@ -869,6 +870,17 @@ function Scares.soothe()
     if imagined then soothed = true end
 end
 
+---The body takes hold of the player: it is suddenly in their face, and it hurts.
+function Scares.grab(ctx)
+    local body = ctx.body
+    if body then SetEntityVisible(body, false, false) end
+    if settings().enabled then Scares.play('jumpscare', ctx) end
+    if body and DoesEntityExist(body) then SetEntityVisible(body, true, false) end
+    hurt(math.max(10, settings().zombieDamage * 2))
+    FX.flash('hurt', 0.9)
+    FX.rumble(500, 220)
+end
+
 function Scares.hauntedPassenger()
     if not passenger() then exports.qbx_core:Notify(locale('need_car'), 'error') end
 end
@@ -876,7 +888,7 @@ end
 --------------------------------------------------------------------------------
 
 ---@param name string
----@param ctx { scene?: string, amount?: number, imagined?: boolean }
+---@param ctx { scene?: string, amount?: number, imagined?: boolean, at?: vector3, model?: number }
 function Scares.play(name, ctx)
     local scare = minor[name] or major[name]
     if not scare then return end

@@ -8,7 +8,7 @@ local Scares = require 'client.scares'
 local Mind = require 'client.mind'
 require 'client.admin'
 
-local KEY_ACT, KEY_LEAVE = 38, 73 -- INPUT_PICKUP, INPUT_VEH_DUCK
+local KEY_ACT, KEY_LEAVE, KEY_BODY = 38, 73, 47 -- INPUT_PICKUP, INPUT_VEH_DUCK, INPUT_DETONATE
 
 local function notify(key, kind) exports.qbx_core:Notify(locale(key), kind or 'error') end
 
@@ -90,6 +90,9 @@ local function endSession(reason)
     State.session = nil
     busy(false)
     FX.dread(0)
+    if session and session.targeted then
+        exports.ox_target:removeLocalEntity(session.targeted, { 'cr_graverobbing_frisk', 'cr_graverobbing_selfie' })
+    end
     if reason then notify(reason) end
     if session and DoesEntityExist(cache.ped) and not incapacitated() then ClearPedTasks(cache.ped) end
 end
@@ -110,13 +113,21 @@ local function leave()
     end
 end
 
-local function meters(done, total)
+---True once there is nothing more to do at this coffin.
+local function nothingLeft(session)
+    if session.left ~= 0 then return false end
+    if not State.config.general.bodyEnabled then return true end
+    return session.under and session.frisked and session.selfied or false
+end
+
+local function meters(done, total, hits)
     local session = State.session
     if not session then return end
     FX.bars({
         { label = locale('bar_dread'), value = (session.dread or 0) / 100, color = { 194, 80, 80 } },
         { label = locale('bar_noise'), value = math.min(1.0, (session.noise or 0) / 6), color = { 240, 200, 80 } },
         { label = locale('bar_depth'), text = ('%d/%d'):format(done, total) },
+        hits and { label = locale('bar_hits'), text = hits } or nil,
     })
 end
 
@@ -139,6 +150,16 @@ local function throwDirt()
     end
 end
 
+---A green zone somewhere on the bar, away from where the marker is now.
+local function newZone(width, mark)
+    local from
+    for _ = 1, 12 do
+        from = 0.15 + math.random() * (0.7 - width)
+        if math.abs(from + width / 2 - mark) > 0.22 then break end
+    end
+    return from
+end
+
 local function dig()
     if not takePosition() then return notify('blocked') end
     local session, ped = State.session, cache.ped
@@ -156,9 +177,10 @@ local function dig()
         -- one scoop: the gauge follows the swing, and the zone is where the blade bites
         TaskPlayAnim(ped, 'random@burial', 'a_burial', 4.0, -4.0, -1, 1, 0.0, false, false, false)
         local start = GetGameTimer()
-        local width = State.config.general.sweetSpot / 100 * (1.0 - (session.dread or 0) / 300)
-        local from = 0.34 + math.random() * math.max(0.0, 0.5 - width)
-        local result, thrown = nil, false -- result: nil not pressed, true clean, false hit rock
+        local skill = State.config.difficulty
+        local width = skill.sweetSpot / 100 * (1.0 - (session.dread or 0) / 300)
+        local from = newZone(width, 0.0)
+        local result, thrown, got = nil, false, 0 -- result: nil undecided, true clean, false hit rock
 
         while GetGameTimer() - start < cycle do
             Wait(0)
@@ -166,19 +188,23 @@ local function dig()
             SetEntityAnimSpeed(ped, 'random@burial', 'a_burial', math.max(0.5, math.min(2.5, clipLength / cycle)))
             lockControls()
 
-            local mark = (GetGameTimer() - start) / cycle
+            local swung = (GetGameTimer() - start) / cycle
+            local pass = (swung * skill.sweeps) % 2.0
+            local mark = pass <= 1.0 and pass or 2.0 - pass -- back and forth
             FX.gauge(mark, from, from + width, result)
-            meters(session.done, session.total)
+            meters(session.done, session.total, skill.hits > 1 and ('%d/%d'):format(got, skill.hits) or nil)
 
             if result == nil then
                 FX.help(locale(hinted and 'help_dig_short' or 'help_dig'))
                 if pressed(KEY_ACT) then
-                    result = mark >= from and mark <= from + width
                     hinted = true
-                    if result then
+                    if mark >= from and mark <= from + width then
+                        got = got + 1
                         FX.sound('dig_' .. math.random(2), { volume = 0.8 })
                         FX.rumble(90, 110)
+                        if got >= skill.hits then result = true else from = newZone(width, mark) end
                     else
+                        result = false
                         FX.sound('clang', { volume = 1.0 })
                         FX.rumble(220, 230)
                         FX.shake('SMALL_EXPLOSION_SHAKE', 0.05)
@@ -190,7 +216,7 @@ local function dig()
                 StopAnimTask(ped, 'random@burial', 'a_burial', 2.0)
                 return leave()
             end
-            if result and not thrown and mark > math.min(0.92, from + width + 0.08) then
+            if result and not thrown and swung > 0.62 then
                 thrown = true
                 throwDirt()
                 FX.sound('dirt', { volume = 0.45 })
@@ -206,6 +232,7 @@ local function dig()
                 break
             end
             session.done, session.noise, session.dread = reply.done, reply.noise, reply.dread
+            if (reply.lost or 0) > 0 then FX.subtitle(locale('soil_back'), 2500) end
             FX.dread(reply.dread)
             if reply.finished then session.stage = 'open' end
             if reply.scare then Scares.play(reply.scare, { scene = session.scene }) end
@@ -263,6 +290,36 @@ local function swing(ped, strike)
     return strike and 1.0 or 0.0
 end
 
+---Where the end of the tool is right now.
+local function toolTip()
+    local tool = Scene.shovel()
+    if not tool or not DoesEntityExist(tool) then return end
+    local min = GetModelDimensions(GetEntityModel(tool))
+    return GetOffsetFromEntityInWorldCoords(tool, 0.0, 0.0, min.z)
+end
+
+local function lidHeight(session)
+    local coffin = Scene.coffin(session.scene)
+    if coffin and DoesEntityExist(coffin) then
+        local _, max = GetModelDimensions(GetEntityModel(coffin))
+        return GetOffsetFromEntityInWorldCoords(coffin, 0.0, 0.0, max.z).z
+    end
+    return FX.land(session.x, session.y, session.z) + 0.45
+end
+
+---True once a swing has come down: the blade reaches the lid or stops falling.
+---The animation's own timing is only a fallback.
+local function landed(ped, blow, lid)
+    local age = GetGameTimer() - blow.at
+    if age > 1500 or (age > 200 and GetEntityAnimCurrentTime(ped, SWING, SWING_CLIP) > 0.75) then return true end
+    local tip = toolTip()
+    if not tip or age < 120 then return false end
+    blow.peak = math.max(blow.peak or tip.z, tip.z)
+    local hit = blow.peak - tip.z > 0.45 and (tip.z <= lid + 0.1 or tip.z > (blow.low or tip.z) + 0.02)
+    blow.low = math.min(blow.low or tip.z, tip.z)
+    return hit
+end
+
 local function breakOpen()
     if not takePosition() then return notify('blocked') end
     local session, ped = State.session, cache.ped
@@ -273,13 +330,27 @@ local function breakOpen()
     local cam = coffinCamera()
     local hits, needed, nextHit = 0, 4, GetGameTimer() + 500
     local speed, striking = swing(ped, false), false
+    local blow ---@type table? the swing still on its way down
     FX.hush(true)
 
-    while hits < needed and not interrupted() do
+    while (hits < needed or blow) and not interrupted() do
         Wait(0)
         lockControls()
         FX.help(locale('help_open'))
-        if striking and GetGameTimer() > nextHit then speed, striking = swing(ped, false), false end
+
+        if blow and landed(ped, blow, lidHeight(session)) then
+            blow = nil
+            hits = hits + 1
+            nextHit = math.max(nextHit, GetGameTimer() + 350)
+            local tip = toolTip()
+            local at = vec3(tip and tip.x or session.x, tip and tip.y or session.y, lidHeight(session))
+            FX.sound('smash', { volume = hits >= needed and 1.2 or 0.75, rate = 0.9 + math.random() * 0.2 })
+            FX.burst('core', 'ent_dst_wood_splinter', at.x, at.y, at.z, hits >= needed and 1.6 or 0.9)
+            FX.rumble(160, 220)
+            if cam then ShakeCam(cam, 'SMALL_EXPLOSION_SHAKE', 0.12) end
+        end
+
+        if striking and not blow and GetGameTimer() > nextHit then speed, striking = swing(ped, false), false end
         if speed then SetEntityAnimSpeed(ped, SWING, SWING_CLIP, speed) end
         FX.bars({ { label = locale('bar_lid'), value = hits / needed, color = { 160, 110, 60 } } })
 
@@ -290,19 +361,10 @@ local function breakOpen()
             return leave()
         end
 
-        if pressed(KEY_ACT) and GetGameTimer() > nextHit then
+        if pressed(KEY_ACT) and not blow and hits < needed and GetGameTimer() > nextHit then
             nextHit = GetGameTimer() + 1050
-            hits = hits + 1
             speed, striking = swing(ped, true), true
-            CreateThread(function()
-                Wait(380)
-                if not State.session then return end
-                local at = vec3(session.x, session.y, FX.land(session.x, session.y, session.z) + 0.25)
-                FX.sound('smash', { volume = hits >= needed and 1.2 or 0.75, rate = 0.9 + math.random() * 0.2 })
-                FX.burst('core', 'ent_dst_wood_splinter', at.x, at.y, at.z, hits >= needed and 1.6 or 0.9)
-                FX.rumble(160, 220)
-                if cam then ShakeCam(cam, 'SMALL_EXPLOSION_SHAKE', 0.12) end
-            end)
+            blow = { at = GetGameTimer() }
         end
     end
 
@@ -411,7 +473,181 @@ local function search()
         Scares.play(reply.scare, { scene = session.scene, amount = reply.amount })
     elseif reply.left == 0 and State.session then
         FX.subtitle(locale('coffin_bare'), 3000)
-        leave()
+        if nothingLeft(session) then leave() end
+    end
+end
+
+--------------------------------------------------------------------------------
+-- The body
+--------------------------------------------------------------------------------
+
+---Holds the player at a task. False when they give up or something interrupts.
+local function work(ms)
+    local stop = GetGameTimer() + ms
+    while GetGameTimer() < stop do
+        Wait(0)
+        lockControls()
+        if pressed(KEY_LEAVE) or interrupted() then return false end
+    end
+    return true
+end
+
+---Asks the server to do one thing with the body. Nil when it did not happen.
+local function ask(name, session)
+    local reply = lib.callback.await('cr_graverobbing:' .. name, false, session.token)
+    if not reply or reply.error then
+        ClearPedTasks(cache.ped)
+        fail(reply)
+        return
+    end
+    session.dread = reply.dread
+    FX.dread(reply.dread)
+    return reply
+end
+
+local function showFinds(reply)
+    if reply.best then
+        FX.sound('treasure', { volume = 1.0 })
+        FX.shard(locale('legendary'), reply.best)
+    elseif reply.found == 0 then
+        FX.subtitle(locale('found_nothing'), 3000)
+    end
+    if reply.dropped then notify('dropped', 'inform') end
+end
+
+local function liftBody()
+    if not takePosition() then return notify('blocked') end
+    local session, ped = State.session, cache.ped
+    if not session then return end
+
+    FX.anim(ped, 'mini@repair', 'fixing_a_player', 1)
+    FX.sound('creak', { volume = 0.8 })
+    FX.say('GENERIC_CURSE_MED')
+    if not work(3200) or not ask('lift', session) then return ClearPedTasks(ped) end
+
+    session.lifted = true
+    ClearPedTasks(ped)
+    FX.sound('knock', { volume = 0.6, rate = 0.7 })
+    FX.subtitle(locale('body_out'), 4000)
+end
+
+---Kneels and goes through something: the bottom of the coffin, or the body's pockets.
+local function rummage(name, flag)
+    local session, ped = State.session, cache.ped
+    FX.anim(ped, 'amb@medic@standing@kneel@base', 'base', 1)
+    if FX.dict('anim@gangops@facility@servers@bodysearch@') then
+        TaskPlayAnim(ped, 'anim@gangops@facility@servers@bodysearch@', 'player_search', 4.0, -4.0, -1, 48 | 1, 0.0, false, false, false)
+        RemoveAnimDict('anim@gangops@facility@servers@bodysearch@')
+    end
+    FX.sound('dirt', { volume = 0.3, rate = 1.2 })
+    if not work(3200) then return ClearPedTasks(ped) end
+
+    local reply = ask(name, session)
+    if not reply then return end
+    session[flag] = true
+    FX.anim(ped, 'amb@medic@standing@kneel@exit', 'exit', 0, 1800)
+    showFinds(reply)
+    Wait(1200)
+    if reply.scare then Scares.play(reply.scare, { scene = session.scene, amount = reply.amount }) end
+end
+
+local function checkUnder()
+    if not takePosition() then return notify('blocked') end
+    if State.session then rummage('under', 'under') end
+end
+
+---Walks up beside the body and turns to it.
+local function approachBody()
+    local body, at = Scene.body(State.session.scene)
+    if not body then return end
+    local ped = cache.ped
+    local _, right = Scene.basis(State.session.heading)
+    local x, y = at.x - right.x * 0.7, at.y - right.y * 0.7
+    local heading = GetHeadingFromVector_2d(right.x, right.y)
+    TaskGoStraightToCoord(ped, x, y, at.z, 1.0, 3000, heading, 0.05)
+    local stop = GetGameTimer() + 3000
+    while GetGameTimer() < stop and #(GetEntityCoords(ped).xy - vec2(x, y)) > 0.25 do
+        lockControls()
+        Wait(0)
+    end
+    TaskAchieveHeading(ped, heading, 600)
+    Wait(450)
+    return #(GetEntityCoords(ped).xy - vec2(x, y)) < 2.0
+end
+
+local function friskBody()
+    if not approachBody() then return notify('blocked') end
+    local session, ped = State.session, cache.ped
+
+    FX.anim(ped, 'amb@medic@standing@kneel@base', 'base', 1)
+    FX.sound('breath', { volume = 0.5 })
+    if not work(3200) then return ClearPedTasks(ped) end
+
+    local reply = ask('frisk', session)
+    if not reply then return end
+    session.frisked = true
+    FX.anim(ped, 'amb@medic@standing@kneel@exit', 'exit', 0, 1800)
+
+    if not reply.outcome then
+        showFinds(reply)
+        return Wait(1200)
+    end
+
+    Wait(500)
+    local body, at, model = Scene.body(session.scene)
+    FX.subtitle(locale('frisk_' .. reply.outcome), 4500)
+    if reply.outcome == 'grab' then
+        Scares.grab({ scene = session.scene, at = at, model = model, body = body })
+    elseif reply.outcome == 'needle' then
+        FX.flash('hurt', 0.6)
+        FX.warp(4000)
+        FX.say('GENERIC_CURSE_HIGH', nil, true)
+    elseif reply.outcome == 'zombies' then
+        Scares.play('zombies', { scene = session.scene, amount = reply.amount })
+    else
+        Scares.haunt(reply.minutes)
+    end
+end
+
+local TROUBLE = { reward = 'selfie_reward', zombies = 'selfie_zombies', police = 'selfie_police', haunt = 'selfie_haunt' }
+
+local function selfie()
+    if not approachBody() then return notify('blocked') end
+    local session, ped = State.session, cache.ped
+
+    local phone = FX.object(FX.model(assets.props.phone), GetEntityCoords(ped).x, GetEntityCoords(ped).y, GetEntityCoords(ped).z - 3.0)
+    if phone then
+        SetEntityCollision(phone, false, false)
+        AttachEntityToEntity(phone, ped, GetPedBoneIndex(ped, 28422), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, true, true, false, true, 1, true)
+    end
+    FX.anim(ped, 'cellphone@self', 'selfie', 49)
+    FX.subtitle(locale('selfie_cheese'), 2000)
+
+    local reply = work(2400) and ask('selfie', session)
+    if reply then
+        session.selfied = true
+        PlaySoundFrontend(-1, 'Camera_Shoot', 'Phone_Soundset_Franklin', false)
+        FX.flash('scare', 0.35)
+        Wait(900)
+    end
+    FX.delete(phone)
+    ClearPedTasks(ped)
+    if not reply then return end
+
+    if reply.scare then
+        local body, at, model = Scene.body(session.scene)
+        if body then SetEntityVisible(body, false, false) end -- it is in your face instead
+        Scares.play('jumpscare', { scene = session.scene, at = at, model = model })
+        if body and DoesEntityExist(body) then SetEntityVisible(body, true, false) end
+    end
+
+    FX.subtitle(locale(TROUBLE[reply.outcome]), 4500)
+    if reply.outcome == 'reward' then
+        showFinds(reply)
+    elseif reply.outcome == 'zombies' then
+        Scares.play('zombies', { scene = session.scene, amount = reply.amount })
+    elseif reply.outcome == 'haunt' then
+        Scares.haunt(reply.minutes)
     end
 end
 
@@ -421,11 +657,10 @@ end
 
 local STEPS = { scoop = dig, open = breakOpen, search = search }
 
-local function runStep()
-    local session = State.session
-    if not session or State.busy then return end
+local function runAction(action)
+    if not State.session or State.busy or State.threat then return end
     busy(true)
-    local ok, err = pcall(STEPS[session.stage])
+    local ok, err = pcall(action)
     if not ok then
         lib.print.error(err)
         RenderScriptCams(false, false, 0, true, false)
@@ -434,25 +669,73 @@ local function runStep()
     if State.session then busy(false) end
 end
 
+local function runStep()
+    local session = State.session
+    if session then runAction(STEPS[session.stage]) end
+end
+
+---Third-eye options on the body. Added again if the body is rebuilt after the player wandered off.
+local function watchBody(session)
+    local body = Scene.body(session.scene)
+    if body == session.targeted then return end
+    if session.targeted then
+        exports.ox_target:removeLocalEntity(session.targeted, { 'cr_graverobbing_frisk', 'cr_graverobbing_selfie' })
+    end
+    session.targeted = body
+    if not body then return end
+
+    local function free() return State.session == session and not State.busy and not State.threat end
+    exports.ox_target:addLocalEntity(body, {
+        {
+            name = 'cr_graverobbing_frisk', icon = 'fa-solid fa-hand', label = locale('frisk'), distance = 2.5,
+            canInteract = function() return free() and not session.frisked end,
+            onSelect = function() runAction(friskBody) end,
+        },
+        {
+            name = 'cr_graverobbing_selfie', icon = 'fa-solid fa-camera', label = locale('selfie'), distance = 2.5,
+            canInteract = function() return free() and not session.selfied end,
+            onSelect = function() runAction(selfie) end,
+        },
+    })
+end
+
+---The prompt shown beside the coffin.
+local function prompt(session)
+    if session.stage ~= 'search' then return locale('resume_' .. session.stage) end
+    local lines = {}
+    if session.left > 0 then
+        lines[#lines + 1] = locale(session.left < State.config.general.maxSearches and 'resume_greed' or 'resume_search')
+    end
+    if State.config.general.bodyEnabled then
+        if not session.lifted then lines[#lines + 1] = locale('help_lift')
+        elseif not session.under then lines[#lines + 1] = locale('help_under') end
+    end
+    lines[#lines + 1] = locale('help_walk')
+    return table.concat(lines, '~n~')
+end
+
 ---Between steps the player is free: to fight, to run, to come back, or to walk away.
 local function watch(session)
     while State.session == session do
         local sleep = 300
+        watchBody(session)
         if not State.busy and not State.threat then
             if incapacitated() then
                 endSession()
                 break
             end
             local distance = #(GetEntityCoords(cache.ped) - vec3(session.x, session.y, session.z))
-            if session.stage == 'search' and session.left == 0 then
+            if session.stage == 'search' and nothingLeft(session) then
                 leave()
                 break
             elseif distance < 2.6 and not cache.vehicle then
                 sleep = 0
-                local text = 'resume_' .. session.stage
-                if session.stage == 'search' and session.left < State.config.general.maxSearches then text = 'resume_greed' end
-                FX.help(locale(text))
-                if pressed(KEY_ACT) then runStep()
+                FX.help(prompt(session))
+                if pressed(KEY_ACT) then
+                    if session.stage ~= 'search' or session.left > 0 then runStep() end
+                elseif pressed(KEY_BODY) and session.stage == 'search' and State.config.general.bodyEnabled then
+                    if not session.lifted then runAction(liftBody)
+                    elseif not session.under then runAction(checkUnder) end
                 elseif pressed(KEY_LEAVE) then leave() end
             elseif distance > 30.0 and session.stage == 'search' then
                 leave() -- walked off with the loot

@@ -17,12 +17,22 @@ return {
             { key = 'shovelWear', type = 'int', min = 0, max = 100, default = 4, unit = '%', label = 'Shovel wear per grave', help = 'Durability lost each time a coffin is reached. The shovel breaks at 0%.' },
             { key = 'scoops', type = 'int', min = 2, max = 20, default = 7, label = 'Scoops to reach the coffin' },
             { key = 'scoopSeconds', type = 'number', min = 2.5, max = 8, step = 0.1, default = 3.6, unit = 's', label = 'Time per scoop' },
-            { key = 'sweetSpot', type = 'int', min = 6, max = 40, default = 17, unit = '%', label = 'Timing window', help = 'Width of the green zone. Smaller is harder.' },
             { key = 'maxSearches', type = 'int', min = 1, max = 5, default = 3, label = 'Searches per coffin', help = 'Every extra search is better loot at a higher risk.' },
             { key = 'searchSeconds', type = 'number', min = 3, max = 20, step = 0.5, default = 6, unit = 's', label = 'Time per search' },
             { key = 'playerCooldown', type = 'int', min = 0, max = 7200, default = 180, unit = 's', label = 'Player cooldown', help = 'Wait between opened coffins.' },
             { key = 'graveCooldown', type = 'int', min = 1, max = 1440, default = 60, unit = 'min', label = 'Grave cooldown', help = 'How long until the same grave can be robbed again.' },
             { key = 'hourlyLimit', type = 'int', min = 0, max = 100, default = 10, label = 'Coffins per player per hour', help = '0 means no limit.' },
+            { key = 'bodyEnabled', type = 'bool', default = true, label = 'Bodies can be lifted out', help = 'Lets the robber check underneath, frisk the body and take a photo with it.', group = 'The body' },
+            { key = 'friskRisk', type = 'int', min = 0, max = 100, default = 40, unit = '%', label = 'Frisking goes wrong', help = 'Otherwise the pockets pay well. When it goes wrong they give nothing: a grab, a dirty needle, the dead rising or something following.', group = 'The body' },
+            { key = 'selfieReward', type = 'int', min = 0, max = 100, default = 55, unit = '%', label = 'Selfie pays off', help = 'Otherwise it causes trouble: the dead rise, police are told, or something follows.', group = 'The body' },
+        },
+    },
+    {
+        id = 'difficulty', label = 'Difficulty', fields = {
+            { key = 'sweetSpot', type = 'int', min = 4, max = 40, default = 9, unit = '%', label = 'Timing window', help = 'Width of the green zone. Smaller is harder.' },
+            { key = 'sweeps', type = 'number', min = 1, max = 4, step = 0.5, default = 2, label = 'Marker passes per swing', help = 'How many times the marker crosses the bar. More is faster.' },
+            { key = 'hits', type = 'int', min = 1, max = 3, default = 2, label = 'Good hits per scoop', help = 'The green zone moves after each one. One miss ruins the scoop.' },
+            { key = 'penalty', type = 'int', min = 0, max = 3, default = 1, label = 'Scoops lost on a miss', help = 'Soil falls back into the hole.' },
         },
     },
     {

@@ -146,7 +146,7 @@ end
 Scene.basis = basis
 
 local function clear(scene)
-    for _, key in ipairs({ 'coffin', 'pile', 'light' }) do
+    for _, key in ipairs({ 'coffin', 'pile', 'light', 'body' }) do
         FX.delete(scene[key])
         scene[key] = nil
     end
@@ -268,6 +268,26 @@ local function pose(scene)
     end
     lift(scene, scene.shown)
 
+    if data.body and not scene.body then
+        -- laid out beside the coffin, on the side the robber works from
+        local models = FX.models(assets.peds.bodies)
+        local model = #models > 0 and models[data.body % #models + 1]
+        local spot = vec3(x, y, 0.0) + right * 2.1
+        local land = FX.land(spot.x, spot.y, data.z)
+        local body = model and FX.ped(model, spot.x, spot.y, land, data.heading)
+        if body then
+            SetEntityCoordsNoOffset(body, spot.x, spot.y, land + 1.0, false, false, false)
+            SetEntityInvincible(body, true)
+            SetPedCanRagdoll(body, false)
+            StopPedSpeaking(body, true)
+            DisablePedPainAudio(body, true)
+            FreezeEntityPosition(body, true)
+            SetEntityCollision(body, false, false)
+            FX.anim(body, 'dead', 'dead_a', 1, -1, 1000.0)
+            scene.body, scene.bodyModel, scene.bodyAt = body, model, vec3(spot.x, spot.y, land)
+        end
+    end
+
     if not scene.light then
         local spot = vec3(x, y, 0.0) + forward * 0.75 + right * 0.75
         local lightGround = FX.land(spot.x, spot.y, data.z)
@@ -311,6 +331,14 @@ end
 function Scene.coffin(id)
     local scene = Scene.list[id]
     return scene and scene.coffin, scene
+end
+
+---The body lifted out of a grave, if this client can see it.
+---@return number? ped, vector3? at, number? model
+function Scene.body(id)
+    local scene = Scene.list[id]
+    if not scene or not scene.body then return end
+    return scene.body, scene.bodyAt, scene.bodyModel
 end
 
 ---Kills the lantern for a while (one of the small scares).

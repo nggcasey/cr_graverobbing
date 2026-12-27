@@ -42,6 +42,7 @@ function Store.public()
     local s = Store.settings
     return {
         general = s.general,
+        difficulty = s.difficulty,
         immersion = s.immersion,
         scares = s.scares,
         mind = s.mind,

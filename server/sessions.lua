@@ -87,7 +87,7 @@ end
 local function sendScene(scene)
     TriggerClientEvent('cr_graverobbing:client:scene', -1, scene.id, {
         id = scene.id, x = scene.x, y = scene.y, z = scene.z, heading = scene.heading,
-        progress = scene.progress, opened = scene.opened, digging = scene.digging,
+        progress = scene.progress, opened = scene.opened, digging = scene.digging, body = scene.body,
     })
 end
 
@@ -102,7 +102,7 @@ function Sessions.scenes()
     for _, scene in pairs(scenes) do
         list[#list + 1] = {
             id = scene.id, x = scene.x, y = scene.y, z = scene.z, heading = scene.heading,
-            progress = scene.progress, opened = scene.opened, digging = scene.digging,
+            progress = scene.progress, opened = scene.opened, digging = scene.digging, body = scene.body,
         }
     end
     return list
@@ -166,7 +166,7 @@ local function maybeAlert(session, percent, reason)
 end
 
 local function dreadOf(session)
-    return math.min(100, session.noise * 9 + session.searches * 22 + (session.scene.opened and 12 or 0))
+    return math.min(100, session.noise * 9 + session.searches * 22 + (session.scene.opened and 12 or 0) + (session.extra or 0))
 end
 
 local function rollScare(session, percent, kind)
@@ -337,8 +337,15 @@ function Sessions.scoop(src, token, clean)
     end
     touch(session)
 
+    local lost = 0
     if clean ~= true then
         session.noise = session.noise + 1
+        lost = math.min(session.done, Store.settings.difficulty.penalty)
+        if lost > 0 then
+            session.done = session.done - lost
+            session.scene.progress = session.done / general.scoops
+            sendScene(session.scene)
+        end
         maybeAlert(session, Store.settings.police.noiseChance, 'noise')
     else
         session.done = session.done + 1
@@ -353,9 +360,30 @@ function Sessions.scoop(src, token, clean)
     end
 
     return {
-        done = session.done, total = general.scoops, finished = finished, noise = session.noise, dread = dreadOf(session),
+        done = session.done, total = general.scoops, finished = finished, noise = session.noise, dread = dreadOf(session), lost = lost,
         scare = not finished and rollScare(session, Store.settings.scares.digChance, 'minor') or nil,
     }
+end
+
+---Gives rolled items and records them.
+---@return number found, string? best, boolean dropped
+local function handOut(src, session, items, what)
+    if #items == 0 then return 0, nil, false end
+
+    session.looted = true
+    local dropped = Loot.give(src, items)
+
+    local text, best = {}, nil
+    for i = 1, #items do
+        text[i] = ('%dx %s'):format(items[i].count, items[i].name)
+        if items[i].tier == 'legendary' then best = exports.ox_inventory:Items(items[i].name).label end
+    end
+    Security.log(src, 'cr_graverobbing:loot', ('%s: %s'):format(what, table.concat(text, ', ')))
+
+    local ok, err = pcall(config.onLooted, src, items)
+    if not ok then lib.print.error(('onLooted failed: %s'):format(err)) end
+
+    return #items, best, dropped
 end
 
 ---Takes durability off the shovel; breaks it at zero.
@@ -409,33 +437,107 @@ function Sessions.search(src, token)
     session.searches = session.searches + 1
     touch(session)
 
-    local items = Loot.roll(session.searches)
-    local dropped = false
-
-    if #items > 0 then
-        session.looted = true
-        dropped = Loot.give(src, items)
-
-        local text = {}
-        for i = 1, #items do text[i] = ('%dx %s'):format(items[i].count, items[i].name) end
-        Security.log(src, 'cr_graverobbing:loot', ('search %d: %s'):format(session.searches, table.concat(text, ', ')))
-
-        local ok, err = pcall(config.onLooted, src, items)
-        if not ok then lib.print.error(('onLooted failed: %s'):format(err)) end
-    end
+    local found, best, dropped = handOut(src, session, Loot.roll(session.searches), ('search %d'):format(session.searches))
 
     if session.searches > 1 then maybeAlert(session, Store.settings.police.greedChance, 'greed') end
 
-    local best
-    for i = 1, #items do
-        if items[i].tier == 'legendary' then best = exports.ox_inventory:Items(items[i].name).label end
-    end
-
     local scare, amount = rollScare(session, Store.settings.scares.searchChance, 'major')
     return {
-        found = #items, best = best, dropped = dropped, left = general.maxSearches - session.searches,
+        found = found, best = best, dropped = dropped, left = general.maxSearches - session.searches,
         scare = scare, amount = amount, dread = dreadOf(session),
     }
+end
+
+---Shared gate for the things done to the body. Each can happen once per coffin.
+---@return table? session, string? reason
+local function bodyStep(src, token, flag, needsBody)
+    if not Store.settings.general.bodyEnabled then return nil, 'disabled' end
+    local session, reason = step(src, token, 'search', 2000)
+    if not session then return nil, reason end
+    if session[flag] or (needsBody and not session.lifted) then return nil, 'bad_request' end
+    session[flag] = true -- set before anything is handed out
+    touch(session)
+    return session
+end
+
+function Sessions.lift(src, token)
+    local session, reason = bodyStep(src, token, 'lifted', false)
+    if not session then return { error = reason } end
+    session.extra = (session.extra or 0) + 5
+    session.scene.body = math.random(1000)
+    sendScene(session.scene)
+    return { dread = dreadOf(session) }
+end
+
+---Searching where the body lay, or going through its pockets.
+local function rummage(src, token, flag, depth, what)
+    local session, reason = bodyStep(src, token, flag, true)
+    if not session then return { error = reason } end
+    local found, best, dropped = handOut(src, session, Loot.roll(depth), what)
+    local scare, amount = rollScare(session, Store.settings.scares.searchChance, 'major')
+    return { found = found, best = best, dropped = dropped, scare = scare, amount = amount, dread = dreadOf(session) }
+end
+
+function Sessions.under(src, token) return rummage(src, token, 'under', 2, 'under the body') end
+
+local FRISK_TROUBLE = { { 'grab', 35 }, { 'needle', 25 }, { 'zombies', 20 }, { 'haunt', 20 } }
+
+---A gamble: pockets pay better than anywhere else, unless the body objects.
+function Sessions.frisk(src, token)
+    local session, reason = bodyStep(src, token, 'frisked', true)
+    if not session then return { error = reason } end
+
+    local s = Store.settings.scares
+    local result = {}
+
+    if chance(Store.settings.general.friskRisk) then
+        result.outcome = s.enabled and weighted(FRISK_TROUBLE) or 'needle'
+        session.extra = (session.extra or 0) + (result.outcome == 'needle' and 40 or 15)
+        if result.outcome == 'zombies' then
+            result.amount = math.random(s.zombieMin, s.zombieMax)
+        elseif result.outcome == 'haunt' then
+            result.minutes = s.hauntMinutes
+        end
+    else
+        result.found, result.best, result.dropped = handOut(src, session, Loot.roll(3), 'body pockets')
+    end
+
+    result.dread = dreadOf(session)
+    return result
+end
+
+local TROUBLE = { { 'zombies', 40 }, { 'police', 25 }, { 'haunt', 35 } }
+
+---A photo with the dead. Always rude; sometimes pays.
+function Sessions.selfie(src, token)
+    local session, reason = bodyStep(src, token, 'selfied', true)
+    if not session then return { error = reason } end
+    session.extra = (session.extra or 0) + 20
+
+    local s = Store.settings.scares
+    local result = { scare = s.enabled }
+
+    if chance(Store.settings.general.selfieReward) then
+        local items = {}
+        for _ = 1, 4 do -- the payoff is never an empty one
+            items = Loot.roll(3)
+            if #items > 0 then break end
+        end
+        result.outcome = 'reward'
+        result.found, result.best, result.dropped = handOut(src, session, items, 'selfie')
+    else
+        result.outcome = s.enabled and weighted(TROUBLE) or 'police'
+        if result.outcome == 'zombies' then
+            result.amount = math.random(s.zombieMin, s.zombieMax)
+        elseif result.outcome == 'haunt' then
+            result.minutes = s.hauntMinutes
+        else
+            maybeAlert(session, 100, 'flash')
+        end
+    end
+
+    result.dread = dreadOf(session)
+    return result
 end
 
 function Sessions.leave(src, token)

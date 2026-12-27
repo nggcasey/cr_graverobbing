@@ -18,6 +18,10 @@ register('scoop', 5000, 5, Sessions.scoop)
 register('open', 5000, 4, Sessions.open)
 register('search', 5000, 4, Sessions.search)
 register('leave', 5000, 5, Sessions.leave)
+register('lift', 5000, 3, Sessions.lift)
+register('under', 5000, 3, Sessions.under)
+register('frisk', 5000, 3, Sessions.frisk)
+register('selfie', 5000, 3, Sessions.selfie)
 
 register('sync', 10000, 4, function(src)
     while not Store.ready do Wait(100) end

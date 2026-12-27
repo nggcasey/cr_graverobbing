@@ -19,6 +19,7 @@ return {
     },
 
     props = {
+        phone = { 'prop_npc_phone_02', 'prop_npc_phone' },
         shovel = { 'prop_tool_shovel', 'prop_ld_shovel' },
         shovelDirt = { 'prop_ld_shovel_dirt' },
         crowbar = { 'w_me_crowbar', 'prop_ing_crowbar' },
@@ -39,6 +40,8 @@ return {
         -- Used when the DLC ghosts above are not in your game build.
         ghostFallback = { 'u_f_y_corpse_01', 'u_f_m_corpse_01' },
         crow = { 'a_c_crow' },
+        -- What gets lifted out of coffins.
+        bodies = { 'u_f_m_corpse_01', 'u_f_y_corpse_01', 'u_f_y_corpse_02', 'u_m_y_corpse_01' },
     },
 
     -- Headstones the admin placement tool cycles through.
