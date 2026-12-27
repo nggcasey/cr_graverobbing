@@ -26,6 +26,10 @@ return {
     -- The memorial bench on the hill above Hill Valley Cemetery, where the Vinewood Zombie sends people who pay him.
     wallet = { coords = vec3(-1807.4, -122.1, 77.79), heading = 6.8 },
 
+    -- Where the wallet is returned until an admin stands at the chapel door, facing it, and uses /gravechapel.
+    -- This one is only open ground close to the chapel.
+    chapel = { x = -1695.53, y = -295.75, z = 50.81, heading = 0.0 },
+
     -- Custom police integration. Return true if you handled the alert yourself.
     ---@param data { coords: vector3, message: string, title: string, code: string, reason: string }
     customDispatch = function(data)

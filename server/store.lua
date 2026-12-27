@@ -8,6 +8,7 @@ local Store = {
     loot = {},        ---@type table[]
     cemeteries = {},  ---@type table<string, table>
     graves = {},      ---@type table<string, table>
+    chapel = nil,     ---@type table? the chapel door, once an admin has set it
     ready = false,
 }
 
@@ -56,6 +57,10 @@ function Store.broadcast()
 end
 
 function Store.saveSettings() save('settings', Store.settings) Store.broadcast() end
+function Store.saveChapel(door)
+    Store.chapel = door
+    save('chapel', door)
+end
 function Store.saveLoot() save('loot', Store.loot) end
 function Store.saveCemeteries() save('cemeteries', Store.cemeteryList()) Store.broadcast() end
 function Store.saveGraves() save('graves', Store.graveList()) Store.broadcast() end
@@ -115,6 +120,9 @@ function Store.load()
     Store.loot = saved.loot and Validate.loot(saved.loot, always, config.maxLootEntries) or defaults.loot
     Store.cemeteries = toMap(saved.cemeteries or defaults.cemeteries)
     Store.graves = toMap(saved.graves or defaults.graves)
+
+    local door = saved.chapel
+    if door and Validate.coords(door) and Validate.number(door.heading) then Store.chapel = door end
 
     local missing = {}
     for i = 1, #Store.loot do

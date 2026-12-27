@@ -1,5 +1,6 @@
--- What twenty dollars buys from the Vinewood Zombie: the wallet under the bench on the hill.
--- The server remembers who was told, and pays each of them once.
+-- Chris's wallet. Paying the Vinewood Zombie tells a player where it lies; it holds nothing but who he was,
+-- and the reverend at the chapel thanks whoever brings it back.
+-- Progress is kept in the character's metadata, so it survives restarts.
 local config = require 'config.server'
 local Store = require 'server.store'
 local Security = require 'server.security'
@@ -7,7 +8,11 @@ local Security = require 'server.security'
 local Wallet = {}
 
 local offers = {} ---@type table<string, number> citizenid -> until when the Vinewood Zombie can be paid
-local told = {}   ---@type table<string, boolean> citizenid -> knows about the wallet
+
+local STAGE = 'graveWallet'
+local TOLD, CARRYING = 1, 2
+
+local function setStage(src, stage) exports.qbx_core:SetMetadata(src, STAGE, stage) end
 
 local function characterOf(src)
     local player = exports.qbx_core:GetPlayer(src)
@@ -17,12 +22,17 @@ end
 ---He climbed out of this player's grave, so they may pay him.
 function Wallet.offer(cid) offers[cid] = os.time() + 300 end
 
----Where to look, for players who know.
+---Where to go next, for players who are part of it.
 function Wallet.tip(src)
-    local _, cid = characterOf(src)
-    if not cid or not told[cid] then return end
-    local spot = config.wallet
-    return { x = spot.coords.x, y = spot.coords.y, z = spot.coords.z, heading = spot.heading }
+    local player = characterOf(src)
+    local stage = player and player.PlayerData.metadata[STAGE]
+    if stage == TOLD then
+        local spot = config.wallet
+        return { stage = TOLD, x = spot.coords.x, y = spot.coords.y, z = spot.coords.z, heading = spot.heading }
+    elseif stage == CARRYING then
+        local door = Store.chapel or config.chapel
+        return { stage = CARRYING, x = door.x, y = door.y, z = door.z, heading = door.heading }
+    end
 end
 
 ---Only counts when he really turned up; admins can also use the panel preview.
@@ -39,31 +49,70 @@ function Wallet.pay(src)
         offers[cid] = offer
         return { error = 'broke' }
     end
-    told[cid] = true
+    if player.PlayerData.metadata[STAGE] ~= CARRYING then setStage(src, TOLD) end -- never lose one they already hold
     return { tip = Wallet.tip(src) }
 end
 
-function Wallet.take(src)
-    local player, cid = characterOf(src)
-    if not player or not told[cid] then return { error = 'bad_request' } end
-
-    local meta, ped = player.PlayerData.metadata, GetPlayerPed(src)
-    if meta.isdead or meta.inlaststand or meta.ishandcuffed or GetPlayerRoutingBucket(src) ~= 0 then return { error = 'cannot_now' } end
-    if #(GetEntityCoords(ped) - config.wallet.coords) > config.interactDistance then
-        Security.strike(src, 'took the wallet from too far away')
-        return { error = 'too_far' }
+---Shared gate for finding the wallet and handing it over.
+---@return table? player, string? reason
+local function at(src, stage, x, y, z)
+    local player = characterOf(src)
+    if not player or player.PlayerData.metadata[STAGE] ~= stage then return nil, 'bad_request' end
+    local meta = player.PlayerData.metadata
+    if meta.isdead or meta.inlaststand or meta.ishandcuffed or GetPlayerRoutingBucket(src) ~= 0 then return nil, 'cannot_now' end
+    if #(GetEntityCoords(GetPlayerPed(src)) - vec3(x, y, z)) > config.interactDistance then
+        Security.strike(src, 'used the wallet from too far away')
+        return nil, 'too_far'
     end
+    return player
+end
 
-    told[cid] = nil -- before the money, so it cannot be taken twice
+function Wallet.take(src)
+    local spot = config.wallet.coords
+    local player, reason = at(src, TOLD, spot.x, spot.y, spot.z)
+    if not player then return { error = reason } end
+    setStage(src, CARRYING)
+    return { tip = Wallet.tip(src) }
+end
+
+---The reverend's thanks: cash, and a blessing. The client only fills its own health bar.
+function Wallet.give(src)
+    local door = Store.chapel or config.chapel
+    local player, reason = at(src, CARRYING, door.x, door.y, door.z)
+    if not player then return { error = reason } end
+
+    setStage(src, 0) -- before the money, so it cannot be handed in twice
     local s = Store.settings.general
-    local low, high = math.min(s.walletMin, s.walletMax), math.max(s.walletMin, s.walletMax)
-    local amount = math.random(low, high)
+    local amount = math.random(math.min(s.walletMin, s.walletMax), math.max(s.walletMin, s.walletMax))
     if not exports.qbx_core:AddMoney(src, 'cash', amount, 'grave-wallet') then
-        told[cid] = true
+        setStage(src, CARRYING)
         return { error = 'cannot_now' }
     end
-    Security.log(src, 'cr_graverobbing:loot', ('wallet: $%d'):format(amount))
+
+    exports.qbx_core:SetMetadata(src, 'hunger', 100)
+    exports.qbx_core:SetMetadata(src, 'thirst', 100)
+    local ped = GetPlayerPed(src)
+    local armour = math.max(50, GetPedArmour(ped)) -- half, without taking any away
+    exports.qbx_core:SetMetadata(src, 'armor', armour)
+    SetPedArmour(ped, armour)
+
+    Security.log(src, 'cr_graverobbing:loot', ('returned the wallet: $%d'):format(amount))
     return { amount = amount }
 end
+
+---Admins set the chapel door by standing at it, facing it.
+lib.addCommand('gravechapel', { help = 'Stand at the chapel door, facing it, to set where the wallet is returned', restricted = config.adminGroup }, function(src)
+    if src == 0 then return lib.print.info('Run this command in game.') end
+    local ped = GetPlayerPed(src)
+    local here = GetEntityCoords(ped)
+    Store.saveChapel({ x = here.x, y = here.y, z = here.z - 1.0, heading = GetEntityHeading(ped) })
+    Security.log(src, 'cr_graverobbing:admin', ('chapel door at %.1f %.1f'):format(here.x, here.y))
+    exports.qbx_core:Notify(src, locale('chapel_saved'), 'success')
+    for _, id in ipairs(GetPlayers()) do
+        id = tonumber(id)
+        local tip = Wallet.tip(id)
+        if tip and tip.stage == CARRYING then TriggerClientEvent('cr_graverobbing:client:tip', id, tip) end
+    end
+end)
 
 return Wallet

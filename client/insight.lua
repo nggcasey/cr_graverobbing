@@ -1,5 +1,5 @@
--- What the Vinewood Zombie leaves in the player's head: a bench on the hill, and what is under it.
--- The server decides who knows and what the wallet holds. This only shows the way.
+-- What the Vinewood Zombie leaves in the player's head: a bench on the hill, what is under it, and who it
+-- should go back to. The server keeps track of who is where in this. The client only shows the way.
 local assets = require 'config.client'
 local State = require 'client.state'
 local FX = require 'client.fx'
@@ -37,11 +37,29 @@ local function putAway()
     zone, wallet = nil, nil
 end
 
-local function take(at)
+---Everything in it is true: this is the real Chris Edwards the bench is dedicated to. Please keep it that way.
+local function read()
+    lib.alertDialog({ header = locale('wallet_header'), content = locale('wallet_content'), centered = true, size = 'md', labels = { confirm = locale('wallet_close') } })
+end
+
+---Runs something that needs the player's hands, and always gives them back.
+local function occupied(what, run_)
     if State.busy or State.threat or State.talking or cache.vehicle or dead() then return end
     State.busy = true
     LocalPlayer.state:set('invBusy', true, false)
-    local ok, err = pcall(function()
+    local ok, err = pcall(run_)
+    State.busy = false
+    LocalPlayer.state:set('invBusy', false, false)
+    if not ok then lib.print.error(('%s failed: %s'):format(what, err)) end
+end
+
+local function refused(reply)
+    exports.qbx_core:Notify(locale(reply and reply.error or 'no_reply'), 'error')
+end
+
+local function take(at)
+    local found
+    occupied('taking the wallet', function()
         local ped = cache.ped
         TaskTurnPedToFaceCoord(ped, at.x, at.y, at.z, 900)
         Wait(900)
@@ -49,16 +67,114 @@ local function take(at)
         Wait(1800)
         local reply = lib.callback.await('cr_graverobbing:wallet', false)
         FX.anim(ped, 'amb@medic@standing@kneel@exit', 'exit', 0, 1800)
-        if not reply or reply.error then
-            return exports.qbx_core:Notify(locale(reply and reply.error or 'no_reply'), 'error')
-        end
-        Insight.set(nil)
-        FX.sound('treasure', { volume = 0.7 })
-        FX.subtitle(locale('wallet_found', reply.amount), 8000)
+        if not reply or reply.error then return refused(reply) end
+        Insight.set(reply.tip)
+        Wait(1500)
+        found = true
     end)
-    State.busy = false
-    LocalPlayer.state:set('invBusy', false, false)
-    if not ok then lib.print.error(('taking the wallet failed: %s'):format(err)) end
+    if not found then return end
+    read()
+    FX.subtitle(locale('wallet_hint'), 9000)
+end
+
+local VOICE = 'A_M_O_GENSTREET_01_WHITE_FULL_01' -- the priest has no recordings of his own
+
+local function halt() return State.threat or dead() end
+
+local function say(ped, key, ms, line)
+    if halt() then return end
+    if line then PlayPedAmbientSpeechWithVoiceNative(ped, line, VOICE, 'SPEECH_PARAMS_FORCE_NORMAL_CLEAR', false) end
+    FX.anim(ped, 'gestures@m@standing@casual', math.random() < 0.5 and 'gesture_hand_down' or 'gesture_easy_now', 48)
+    FX.subtitle(locale(key), ms)
+    local stop = GetGameTimer() + ms
+    while GetGameTimer() < stop and not halt() do Wait(50) end
+end
+
+local function goTo(x, y, z, heading, ms)
+    TaskGoStraightToCoord(cache.ped, x, y, z, 1.0, ms, heading, 0.1)
+    local stop = GetGameTimer() + ms
+    while GetGameTimer() < stop and #(GetEntityCoords(cache.ped).xy - vec2(x, y)) > 0.3 and not halt() do Wait(0) end
+    TaskAchieveHeading(cache.ped, heading, 900)
+    Wait(900)
+end
+
+---Full health, and a light that is warmer than anything else out here.
+local function bless()
+    local ped = cache.ped
+    SetEntityHealth(ped, GetEntityMaxHealth(ped))
+    RequestAmbientAudioBank('CHURCH_BELL', false)
+    local here = GetEntityCoords(ped)
+    PlaySoundFromCoord(-1, 'RING', here.x, here.y, here.z + 12.0, 'CHURCH_BELL_SOUNDSET', false, 120, false)
+    CreateThread(function()
+        local start = GetGameTimer()
+        while GetGameTimer() - start < 6000 do
+            local at = GetEntityCoords(ped)
+            DrawLightWithRange(at.x, at.y, at.z + 1.6, 255, 214, 140, 5.0, 5.0 * math.sin((GetGameTimer() - start) / 6000 * math.pi))
+            Wait(0)
+        end
+    end)
+end
+
+local function knock(tip)
+    local reverend
+    occupied('returning the wallet', function()
+        local a = math.rad(tip.heading)
+        local ahead = vec3(-math.sin(a), math.cos(a), 0.0)
+        local door = vec3(tip.x, tip.y, tip.z)
+        goTo(door.x, door.y, door.z, tip.heading, 3000)
+        if halt() then return end
+        FX.anim(cache.ped, 'timetable@jimmy@doorknock@', 'knockdoor_idle', 48, 2600)
+        FX.sound('knock', { volume = 0.8 })
+        Wait(2800)
+
+        local back = door - ahead * 1.6
+        goTo(back.x, back.y, back.z, tip.heading, 3000)
+        FX.sound('creak', { volume = 0.7 })
+        local spot = door + ahead * 0.2
+        local z = FX.findGround(spot.x, spot.y, spot.z)
+        reverend = FX.ped(FX.model(assets.peds.reverend), spot.x, spot.y, z, (tip.heading + 180.0) % 360.0)
+        if reverend then
+            SetEntityInvincible(reverend, true)
+            for alpha = 0, 250, 25 do
+                SetEntityAlpha(reverend, alpha, false)
+                Wait(50)
+            end
+            ResetEntityAlpha(reverend)
+            TaskTurnPedToFaceEntity(reverend, cache.ped, 1000)
+            say(reverend, 'reverend_1', 4500, 'GENERIC_HI')
+            say(reverend, 'reverend_2', 6500)
+            say(reverend, 'reverend_3', 6500, 'GENERIC_THANKS')
+        end
+        if halt() then return end -- they still have the wallet and can knock again
+
+        local reply = lib.callback.await('cr_graverobbing:returnWallet', false)
+        if not reply or reply.error then return refused(reply) end
+        Insight.set(nil)
+        bless()
+        if reverend then say(reverend, 'reverend_4', 6000, 'GENERIC_BYE') end
+        FX.subtitle(locale('wallet_returned', reply.amount), 7000)
+    end)
+    if reverend then
+        FX.sound('creak', { volume = 0.5 })
+        for alpha = 250, 0, -25 do
+            if DoesEntityExist(reverend) then SetEntityAlpha(reverend, alpha, false) end
+            Wait(50)
+        end
+        FX.delete(reverend)
+    end
+end
+
+local function free() return not State.busy and not State.threat and not State.talking end
+
+local function chapelZone(tip)
+    local a = math.rad(tip.heading)
+    local at = vec3(tip.x - math.sin(a) * 0.5, tip.y + math.cos(a) * 0.5, tip.z + 1.1)
+    return exports.ox_target:addSphereZone({ coords = at, radius = 1.3, options = {
+        { name = 'cr_graverobbing:knock', icon = 'fa-solid fa-hand-fist', label = locale('chapel_knock'), distance = 3.0,
+            canInteract = free, onSelect = function() knock(tip) end },
+        { name = 'cr_graverobbing:read', icon = 'fa-solid fa-wallet', label = locale('wallet_read'), distance = 3.0,
+            canInteract = free, onSelect = function() CreateThread(read) end },
+    } })
 end
 
 ---Lays the wallet out when the player is near the bench, and lights it faintly.
@@ -77,7 +193,7 @@ local function watch(tip, id)
                 end
                 zone = exports.ox_target:addSphereZone({ coords = at + vec3(0.0, 0.0, 0.2), radius = 0.9, options = { {
                     name = 'cr_graverobbing:wallet', icon = 'fa-solid fa-wallet', label = locale('wallet_take'), distance = 2.5,
-                    canInteract = function() return not State.busy and not State.threat and not State.talking end,
+                    canInteract = free,
                     onSelect = function() take(at) end,
                 } } })
             end
@@ -91,7 +207,7 @@ local function watch(tip, id)
     end
 end
 
----@param tip? { x: number, y: number, z: number, heading: number } nil forgets it
+---@param tip? { stage: 1|2, x: number, y: number, z: number, heading: number } nil forgets it
 function Insight.set(tip)
     run = run + 1
     if blip then RemoveBlip(blip) end
@@ -104,9 +220,13 @@ function Insight.set(tip)
     SetBlipColour(blip, 2)
     SetBlipScale(blip, 0.8)
     BeginTextCommandSetBlipName('STRING')
-    AddTextComponentSubstringPlayerName(locale('tip_blip'))
+    AddTextComponentSubstringPlayerName(locale(tip.stage == 2 and 'chapel_blip' or 'tip_blip'))
     EndTextCommandSetBlipName(blip)
 
+    if tip.stage == 2 then
+        zone = chapelZone(tip)
+        return
+    end
     local id = run
     CreateThread(function() watch(tip, id) end)
 end
@@ -159,11 +279,14 @@ function Insight.reveal(tip)
     if not tip then return end
     Insight.set(tip)
     if State.threat or dead() then return end -- the marker is enough while running for your life
+    if tip.stage == 2 then return FX.subtitle(locale('wallet_hint'), 9000) end -- already carrying it
     FX.sound('whisper_1', { volume = 0.9 })
     FX.warp(7000)
     FX.subtitle(locale('tip_vision'), 9000)
     vision(tip)
 end
+
+RegisterNetEvent('cr_graverobbing:client:tip', Insight.set)
 
 AddEventHandler('onResourceStop', function(resource)
     if resource ~= cache.resource or not away then return end

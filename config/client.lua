@@ -38,6 +38,7 @@ return {
     peds = {
         zombies = { 'g_m_m_zombie_01', 'g_m_m_zombie_02', 'g_m_m_zombie_03', 'g_m_m_zombie_04', 'g_m_m_zombie_05', 'u_m_y_zombie_01' },
         actor = { 'u_m_y_zombie_01' },
+        reverend = { 'ig_priest', 'cs_priest' },
         -- Used when the DLC ghosts above are not in your game build.
         ghostFallback = { 'u_f_y_corpse_01', 'u_f_m_corpse_01' },
         crow = { 'a_c_crow' },
