@@ -80,6 +80,14 @@ function Nearby.send(thing, event, ...)
     for id in pairs(thing.seen or {}) do TriggerClientEvent(event, id, ...) end
 end
 
+---Tells everybody around a player about something that happens once. They hear it themselves as well.
+function Nearby.around(src, range, event, ...)
+    local spot = GetEntityCoords(GetPlayerPed(src))
+    for _, player in ipairs(everyone()) do
+        if player.id == src or (player.outside and #(player.at - spot) <= range) then TriggerClientEvent(event, player.id, ...) end
+    end
+end
+
 ---Somebody's game just started from nothing: works out again what is close to them, without telling them.
 ---@return fun(thing: NearbyThing): boolean
 function Nearby.greet(src)

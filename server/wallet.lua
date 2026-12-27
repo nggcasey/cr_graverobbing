@@ -4,6 +4,8 @@
 local config = require 'config.server'
 local Store = require 'server.store'
 local Security = require 'server.security'
+local Mind = require 'server.mind'
+local Nearby = require 'server.nearby'
 
 local Wallet = {}
 
@@ -92,7 +94,25 @@ local function giveCard(src)
     return inventory:AddItem(src, CARD, 1) and true or false
 end
 
----The reverend's thanks: cash, and a blessing. The client only fills its own health bar.
+local owed = {} ---@type table<string, boolean> citizenid -> returned the wallet, not blessed yet
+
+---A full cure: fed, healed, calm and clear-headed. It comes once the reverend is back inside.
+function Wallet.bless(src)
+    local player, cid = characterOf(src)
+    if not player or not owed[cid] then return { error = 'bad_request' } end
+    local meta = player.PlayerData.metadata
+    if meta.isdead or meta.inlaststand then return { error = 'cannot_now' } end
+    owed[cid] = nil
+
+    for key, value in pairs({ hunger = 100, thirst = 100, stress = 0 }) do exports.qbx_core:SetMetadata(src, key, value) end
+    TriggerClientEvent('hud:client:UpdateStress', src, 0)
+    if GetResourceState('qbx_medical') == 'started' then exports.qbx_medical:Heal(src) end -- wounds and bleeding
+    Mind.treat(src, true, true)
+    Nearby.around(src, 60.0, 'cr_graverobbing:client:blessed', src)
+    return {}
+end
+
+---The reverend's thanks: cash and a card. The blessing follows when he is gone.
 function Wallet.give(src)
     local door = Store.chapel or config.chapel
     local player, reason = at(src, CARRYING, door.x, door.y, door.z)
@@ -106,8 +126,14 @@ function Wallet.give(src)
         return { error = 'cannot_now' }
     end
 
-    exports.qbx_core:SetMetadata(src, 'hunger', 100)
-    exports.qbx_core:SetMetadata(src, 'thirst', 100)
+    local cid = player.PlayerData.citizenid
+    owed[cid] = true
+    SetTimeout(60000, function() -- they were interrupted before it could happen
+        if not owed[cid] then return end
+        local now = exports.qbx_core:GetPlayerByCitizenId(cid)
+        if now then Wallet.bless(now.PlayerData.source) end
+        owed[cid] = nil
+    end)
 
     Security.log(src, 'cr_graverobbing:loot', ('returned the wallet: $%d'):format(amount))
     return { amount = amount, card = giveCard(src) }

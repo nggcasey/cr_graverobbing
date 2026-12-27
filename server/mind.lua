@@ -87,8 +87,9 @@ end
 
 ---Stops the hallucinations and lowers torment.
 ---@param full? boolean clear all torment as well
+---@param silent? boolean without telling the player, because something else already does
 ---@return boolean treated
-function Mind.treat(src, full)
+function Mind.treat(src, full, silent)
     local cid = citizen(src)
     if not cid then return false end
     local s, mind = Store.settings.mind, load(cid)
@@ -96,7 +97,7 @@ function Mind.treat(src, full)
     mind.torment = full and 0.0 or math.max(0.0, math.min(mind.torment - s.pillPower, s.threshold - 1.0))
     mind.afflicted = false
     save(cid, mind)
-    push(cid, mind, 'treated')
+    push(cid, mind, not silent and 'treated' or nil)
     return true
 end
 
@@ -128,6 +129,6 @@ end)
 
 -- For your own EMS scripts: exports.cr_graverobbing:getMind(source) and exports.cr_graverobbing:treatMind(source, full)
 exports('getMind', Mind.read)
-exports('treatMind', Mind.treat)
+exports('treatMind', function(src, full) return Mind.treat(src, full) end)
 
 return Mind

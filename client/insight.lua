@@ -94,14 +94,12 @@ local function voiced(ped, line)
     FX.recorded(ped, VOICE, line, halt)
 end
 
-local function say(ped, key, ms, line)
+---He talks with his hands, and only in recordings: there is no text for him.
+local function say(ped, line)
     if halt() then return end
-    if line then CreateThread(function() voiced(ped, line) end) end
     FX.gesture(ped)
     Show.tell('gesture')
-    FX.subtitle(locale(key), ms)
-    local stop = GetGameTimer() + ms
-    while GetGameTimer() < stop and not halt() do Wait(50) end
+    voiced(ped, line)
 end
 
 local function goTo(x, y, z, heading, ms)
@@ -110,23 +108,6 @@ local function goTo(x, y, z, heading, ms)
     while GetGameTimer() < stop and #(GetEntityCoords(cache.ped).xy - vec2(x, y)) > 0.3 and not halt() do Wait(0) end
     TaskAchieveHeading(cache.ped, heading, 900)
     Wait(900)
-end
-
----Full health, and a light that is warmer than anything else out here.
-local function bless()
-    local ped = cache.ped
-    SetEntityHealth(ped, GetEntityMaxHealth(ped))
-    RequestAmbientAudioBank('CHURCH_BELL', false)
-    local here = GetEntityCoords(ped)
-    PlaySoundFromCoord(-1, 'RING', here.x, here.y, here.z + 12.0, 'CHURCH_BELL_SOUNDSET', false, 120, false)
-    CreateThread(function()
-        local start = GetGameTimer()
-        while GetGameTimer() - start < 6000 do
-            local at = GetEntityCoords(ped)
-            DrawLightWithRange(at.x, at.y, at.z + 1.6, 255, 214, 140, 5.0, 5.0 * math.sin((GetGameTimer() - start) / 6000 * math.pi))
-            Wait(0)
-        end
-    end)
 end
 
 local function fadeIn(ped)
@@ -158,7 +139,7 @@ Show.kinds.reverend = {
 }
 
 local function knock(tip)
-    local reverend
+    local reverend, thanked
     occupied('returning the wallet', function()
         local a = math.rad(tip.heading)
         local ahead = vec3(-math.sin(a), math.cos(a), 0.0)
@@ -180,15 +161,19 @@ local function knock(tip)
             Show.begin('reverend', vec3(spot.x, spot.y, z), (tip.heading + 180.0) % 360.0)
             fadeIn(reverend)
             TaskTurnPedToFaceEntity(reverend, cache.ped, 1000)
-            say(reverend, 'reverend_1', 4500, 'GENERIC_HI')
-            say(reverend, 'reverend_2', 6500)
-            voiced(reverend, RIGHT_THING)
-            say(reverend, 'reverend_3', 6500)
+            Wait(600)
+            say(reverend, 'GENERIC_HI')
+            if not halt() then
+                FX.give(cache.ped) -- the wallet
+                Wait(1800)
+            end
+            say(reverend, RIGHT_THING)
         end
         if halt() then return end -- they still have the wallet and can knock again
 
         local reply = lib.callback.await('cr_graverobbing:returnWallet', false)
         if not reply or reply.error then return refused(reply) end
+        thanked = true
         Insight.set(nil)
         if reverend then
             FX.give(reverend)
@@ -196,13 +181,10 @@ local function knock(tip)
             Show.tell('give')
             voiced(reverend, GIFT)
         end
-        bless()
         if reverend then
-            voiced(reverend, BLESS)
-            say(reverend, 'reverend_4', 5000)
-            voiced(reverend, FAREWELL)
+            say(reverend, BLESS)
+            say(reverend, FAREWELL)
         end
-        FX.subtitle(locale(reply.card and 'wallet_returned_card' or 'wallet_returned', reply.amount), 8000)
     end)
     if reverend then
         FX.sound('creak', { volume = 0.5 })
@@ -210,6 +192,9 @@ local function knock(tip)
         fadeOut(reverend)
         FX.delete(reverend)
     end
+    if not thanked then return end
+    Wait(1200) -- the door closes, and for a moment that seems to be all
+    lib.callback.await('cr_graverobbing:blessing', false) -- client/blessing.lua plays it
 end
 
 local function free() return not State.busy and not State.threat and not State.talking end

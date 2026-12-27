@@ -9,6 +9,7 @@ local Mind = require 'client.mind'
 local Insight = require 'client.insight'
 require 'client.crucifix'
 require 'client.card'
+require 'client.blessing'
 require 'client.admin'
 
 local KEY_ACT, KEY_LEAVE, KEY_BODY = 38, 73, 47 -- INPUT_PICKUP, INPUT_VEH_DUCK, INPUT_DETONATE

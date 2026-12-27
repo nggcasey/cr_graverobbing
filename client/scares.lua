@@ -1057,7 +1057,7 @@ Show.kinds.zombie = {
 -- Taken home
 --------------------------------------------------------------------------------
 
-local haunting = 0
+local haunting, haunt = 0, 0
 
 ---Someone is in the car. They are gone before the player can do anything about it.
 local function passenger()
@@ -1093,11 +1093,13 @@ function Scares.haunt(minutes)
     haunting = GetGameTimer() + minutes * 60000
     FX.subtitle(locale('haunted'), 5000)
     if running then return end
+    haunt = haunt + 1
+    local id = haunt
 
     CreateThread(function()
         local rode = false
         Wait(20000)
-        while GetGameTimer() < haunting and not dead() do
+        while haunt == id and GetGameTimer() < haunting and not dead() do
             if not State.threat and not State.busy and not State.talking and not IsPauseMenuActive() then
                 if cache.vehicle and not rode and GetEntitySpeed(cache.vehicle) > 11.0 then
                     rode = passenger()
@@ -1112,8 +1114,14 @@ function Scares.haunt(minutes)
             end
             Wait(math.random(35000, 80000))
         end
-        haunting = 0
+        if haunt == id then haunting = 0 end
     end)
+end
+
+---Whatever followed the player home lets go of them, and so does anything they are imagining.
+function Scares.release()
+    haunting, haunt = 0, haunt + 1
+    Scares.soothe()
 end
 
 ---Something that is not there. Picks what suits where the player is.

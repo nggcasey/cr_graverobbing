@@ -40,6 +40,7 @@ end)
 register('therapy', 10000, 2, Wallet.pay)
 register('wallet', 5000, 3, Wallet.take)
 register('returnWallet', 5000, 3, Wallet.give)
+register('blessing', 5000, 3, Wallet.bless)
 
 RegisterNetEvent('cr_graverobbing:server:banished', function()
     local src = source
