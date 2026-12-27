@@ -77,13 +77,18 @@ local function take(at)
     FX.subtitle(locale('wallet_hint'), 9000)
 end
 
-local VOICE = 'A_M_O_GENSTREET_01_WHITE_FULL_01' -- the priest has no recordings of his own
+-- The priest has no recordings of his own, so he borrows Jesse's: the man who plays the Messiah on Vinewood Boulevard.
+local VOICE = 'JESSE'
+local RIGHT_THING = 'PBJS_AEAB' -- "Hey, you know, you gotta do the right things."
+local PRAISE = 'PBJS_ADAD'      -- "Praise! Oh man, it's so rad."
+local BLESS = 'PBJS_ABAC'       -- "Oh, bless you all. Bless you."
+local FAREWELL = 'PBJS_ACAB'    -- "Everything's gonna be okay. Like the therapist above says."
 
 local function halt() return State.threat or dead() end
 
 local function say(ped, key, ms, line)
     if halt() then return end
-    if line then PlayPedAmbientSpeechWithVoiceNative(ped, line, VOICE, 'SPEECH_PARAMS_FORCE_NORMAL_CLEAR', false) end
+    if line then CreateThread(function() FX.recorded(ped, VOICE, line, halt) end) end
     FX.anim(ped, 'gestures@m@standing@casual', math.random() < 0.5 and 'gesture_hand_down' or 'gesture_easy_now', 48)
     FX.subtitle(locale(key), ms)
     local stop = GetGameTimer() + ms
@@ -143,16 +148,26 @@ local function knock(tip)
             TaskTurnPedToFaceEntity(reverend, cache.ped, 1000)
             say(reverend, 'reverend_1', 4500, 'GENERIC_HI')
             say(reverend, 'reverend_2', 6500)
-            say(reverend, 'reverend_3', 6500, 'GENERIC_THANKS')
+            if not halt() then FX.recorded(reverend, VOICE, RIGHT_THING, halt) end
+            say(reverend, 'reverend_3', 6500)
         end
         if halt() then return end -- they still have the wallet and can knock again
 
         local reply = lib.callback.await('cr_graverobbing:returnWallet', false)
         if not reply or reply.error then return refused(reply) end
         Insight.set(nil)
+        if reverend then
+            FX.anim(reverend, 'mp_common', 'givetake1_a', 48, 1800)
+            FX.anim(cache.ped, 'mp_common', 'givetake1_a', 48, 1800)
+            FX.recorded(reverend, VOICE, PRAISE, halt)
+        end
         bless()
-        if reverend then say(reverend, 'reverend_4', 6000, 'GENERIC_BYE') end
-        FX.subtitle(locale('wallet_returned', reply.amount), 7000)
+        if reverend then
+            FX.recorded(reverend, VOICE, BLESS, halt)
+            say(reverend, 'reverend_4', 5000)
+            FX.recorded(reverend, VOICE, FAREWELL, halt)
+        end
+        FX.subtitle(locale(reply.card and 'wallet_returned_card' or 'wallet_returned', reply.amount), 8000)
     end)
     if reverend then
         FX.sound('creak', { volume = 0.5 })

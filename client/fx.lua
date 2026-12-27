@@ -244,34 +244,35 @@ local function listen(ped, talking, stop)
     return true
 end
 
----Plays one of the Vinewood Zombie's own recordings and waits for it to end.
----PBZB_* are his street monologues, anything else is his everyday chatter.
+---Plays a street performer's own recording and waits for it to end.
+---Names like PBZB_AAAA1 are their monologues, anything else is their everyday chatter.
+---@param voice string 'ZOMBIE' (the Vinewood Zombie, PBZB) or 'JESSE' (PBJS)
 ---@param line string
 ---@param stop? fun(): boolean
 ---@return boolean heard
-function FX.zombieSay(ped, line, stop)
-    local scripted = line:sub(1, 5) == 'PBZB_'
+function FX.recorded(ped, voice, line, stop)
+    local scripted = line:match('^(PB%u%u)_%u%u%u%u%d?$')
     StopCurrentPlayingSpeech(ped)
     Wait(50)
-    PlayPedAmbientSpeechWithVoiceNative(ped, line, scripted and 'PBZB' or 'ZOMBIE', 'SPEECH_PARAMS_FORCE_SHOUTED', false)
+    PlayPedAmbientSpeechWithVoiceNative(ped, line, scripted or voice, 'SPEECH_PARAMS_FORCE_SHOUTED', false)
     if listen(ped, function() return yes(IsAnySpeechPlaying(ped)) end, stop) then return true end
 
     -- the way the game itself plays the monologues, with its subtitles switched off
     if scripted and DoesEntityExist(ped) and not yes(IsScriptedConversationOngoing()) then
         StopCurrentPlayingSpeech(ped)
         CreateNewScriptedConversation()
-        AddPedToConversation(3, ped, 'ZOMBIE')
+        AddPedToConversation(3, ped, voice)
         AddLineToConversation(3, line, line, 9, 1, false, false, false, false, 0, false, false, false)
         StartScriptConversation(false, false, false, false)
         local heard = listen(ped, function() return yes(IsScriptedConversationOngoing()) end, stop)
         StopScriptedConversation(false)
         if heard then return true end
     end
-    lib.print.warn(('the Vinewood Zombie line %s did not play'):format(line))
+    lib.print.warn(('the %s line %s did not play'):format(voice, line))
     return false
 end
 
-function FX.zombieHush(ped)
+function FX.quiet(ped)
     if DoesEntityExist(ped) then StopCurrentPlayingSpeech(ped) end
 end
 

@@ -344,8 +344,28 @@ $('discard').onclick = () => { pages[page].init(); setDirty(false); draw(); };
 $('close').onclick = () => post('close');
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('panel').hidden) post('close'); });
 
+// The keepsake card. A photo saved as web/card/chris.jpg or chris.png is used; otherwise the drawing of his bench.
+const PHOTOS = ['card/chris.jpg', 'card/chris.png', 'card/bench.svg'];
+function showCard({ card }) {
+  $('keepsake').hidden = !card;
+  if (!card) return;
+  $('card').classList.remove('turned');
+  $('cardName').textContent = $('cardBackName').textContent = card.name;
+  $('cardRole').textContent = card.role;
+  $('cardMemory').textContent = card.memory;
+  $('cardHint').textContent = card.hint;
+  $('cardText').replaceChildren(...card.text.split('\n').map((line) => el('span', {}, line)));
+  let next = 0;
+  $('cardPhoto').onerror = () => { if (next < PHOTOS.length) $('cardPhoto').src = PHOTOS[next++]; };
+  $('cardPhoto').onerror();
+  $('card').focus({ preventScroll: true });
+}
+$('card').onclick = () => $('card').classList.toggle('turned');
+$('keepsake').onclick = (e) => { if (e.target === $('keepsake')) post('closeCard'); };
+window.addEventListener('keydown', (e) => { if (!$('keepsake').hidden && (e.key === 'Escape' || e.key === 'Backspace')) post('closeCard'); });
+
 const actions = {
-  play, update, stop, flash,
+  play, update, stop, flash, card: showCard,
   dread: ({ value }) => { $('vignette').style.opacity = value * 0.9; },
   open: (m) => {
     data = m.data;

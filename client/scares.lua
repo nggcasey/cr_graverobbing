@@ -837,7 +837,7 @@ end
 local function speak(actor, lines, stop)
     for i = 1, #lines do
         if stop() then return end
-        FX.zombieSay(actor, lines[i], stop)
+        FX.recorded(actor, 'ZOMBIE', lines[i], stop)
     end
 end
 
@@ -872,14 +872,14 @@ end
 ---Twenty dollars of therapy: he only ever talks about himself.
 local function therapy(actor)
     local lost, over = lostAudience(actor), false
-    FX.zombieSay(actor, 'PBZB_AQAF', lost) -- "Thank you."
+    FX.recorded(actor, 'ZOMBIE', 'PBZB_AQAF', lost) -- "Thank you."
     local session = SESSIONS[math.random(#SESSIONS)]
     CreateThread(function()
         perform(actor, session, function() return over or lost() end)
     end)
     speak(actor, session.lines, lost)
     over = true
-    FX.zombieHush(actor)
+    FX.quiet(actor)
 end
 
 ---Everyone braces for an attack. It is an actor, and he has a side business.
@@ -894,12 +894,12 @@ local function meetActor(actor, spot, heading)
     Wait(1300)
     FX.music(false)
 
-    FX.zombieSay(actor, 'GENERIC_HI')
+    FX.recorded(actor, 'ZOMBIE', 'GENERIC_HI')
     FX.say('GENERIC_SHOCKED_HIGH', nil, true)
     Wait(1500)
 
     local answered = false
-    CreateThread(function() FX.zombieSay(actor, 'GENERIC_HOWS_IT_GOING', function() return answered end) end)
+    CreateThread(function() FX.recorded(actor, 'ZOMBIE', 'GENERIC_HOWS_IT_GOING', function() return answered end) end)
     local choice = answer(actor)
     answered = true
     Wait(100) -- lets the offer stop before the reply starts

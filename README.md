@@ -36,6 +36,7 @@ There is no SQL file to run. The tables `graverobbing_store` and `graverobbing_m
 |---|---|---|
 | `shovel` | Needed to dig, and wears out | You choose, for example a hardware shop |
 | `antipsychotics` | Stops hallucinations | You choose, for example the EMS armoury |
+| `chris_edwards_card` | Keepsake; use it to look at it and turn it over | Returning the wallet |
 | `silver_crucifix` | Held up, it drives zombies back and destroys them. Wears out a little with each one | Graves |
 | `bone_fragment`, `antique_coin`, `gold_tooth`, `old_locket`, `pocket_watch`, `mourning_ring`, `human_skull`, `cursed_idol` | Loot | Graves |
 
@@ -60,7 +61,7 @@ Remove the old folder, change `ensure graverobbing` to `ensure cr_graverobbing`,
 - **Searching:** hold E. After each search you can walk away or go deeper. Going deeper means better loot, more dread and more chance of a witness.
 - If something attacks, you are free to fight or run. Come back to the grave afterwards and carry on.
 - **Zombies** run from a silver crucifix. Use it from the inventory and face them until they fall apart. Players are only given hints about this, and the hints stop once they have done it.
-- Now and then what climbs out is only the Vinewood Zombie, who offers to listen to your problems for $20 in cash. He answers with his own recorded lines from the game, without subtitles. Paying him starts a small sidequest: a vision of the memorial bench on the hill above the cemetery, and a wallet underneath it. The wallet holds no money, only who Chris Edwards was. He was a real Rockstar Leeds artist and the bench is his real memorial, so keep the text in `locales/en.json` true and kind. Knocking at the chapel and returning it earns cash and a blessing: full health, food and drink. **Set the door once:** stand at it, facing it, and use `/gravechapel`. Refusing gets them insulted, and a hint that they missed out.
+- Now and then what climbs out is only the Vinewood Zombie, who offers to listen to your problems for $20 in cash. He answers with his own recorded lines from the game, without subtitles. Paying him starts a small sidequest: a vision of the memorial bench on the hill above the cemetery, and a wallet underneath it. The wallet holds no money, only who Chris Edwards was. He was a real Rockstar Leeds artist and the bench is his real memorial, so keep the text in `locales/en.json` true and kind. Knocking at the chapel and returning it earns cash and a blessing: full health, food and drink. They also get a Chris Edwards card to keep: using it shows a picture, and turning it over tells his story. To use a photo, save one you have the right to use as `web/card/chris.jpg` (or `.png`); without it the card shows a drawing of his bench. **Set the door once:** stand at it, facing it, and use `/gravechapel`. Refusing gets them insulted, and a hint that they missed out.
 - Ghosts cannot be shot. Hold a flashlight beam on them, or outrun them.
 
 ## Admin panel: `/graveadmin`

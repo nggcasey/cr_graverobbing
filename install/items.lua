@@ -79,3 +79,11 @@
 		stack = false,
 		description = 'It was facing the other way when you put it down.',
 	},
+
+	['chris_edwards_card'] = {
+		label = 'Chris Edwards Card',
+		weight = 5,
+		consume = 0,
+		description = 'A keepsake from the chapel. There is something written on the back.',
+		client = { export = 'cr_graverobbing.useCard' },
+	},

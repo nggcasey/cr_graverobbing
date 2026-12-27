@@ -11,6 +11,7 @@ local offers = {} ---@type table<string, number> citizenid -> until when the Vin
 
 local STAGE = 'graveWallet'
 local TOLD, CARRYING = 1, 2
+local CARD = 'chris_edwards_card'
 
 local function setStage(src, stage) exports.qbx_core:SetMetadata(src, STAGE, stage) end
 
@@ -75,6 +76,17 @@ function Wallet.take(src)
     return { tip = Wallet.tip(src) }
 end
 
+---A keepsake. One each; anyone who lost theirs gets another next time.
+local function giveCard(src)
+    if not Store.itemExists(CARD) then
+        lib.print.warn(('%s is not in ox_inventory yet: see install/items.lua, then restart the whole server'):format(CARD))
+        return false
+    end
+    local inventory = exports.ox_inventory
+    if (inventory:GetItemCount(src, CARD) or 0) > 0 or not inventory:CanCarryItem(src, CARD, 1) then return false end
+    return inventory:AddItem(src, CARD, 1) and true or false
+end
+
 ---The reverend's thanks: cash, and a blessing. The client only fills its own health bar.
 function Wallet.give(src)
     local door = Store.chapel or config.chapel
@@ -93,7 +105,7 @@ function Wallet.give(src)
     exports.qbx_core:SetMetadata(src, 'thirst', 100)
 
     Security.log(src, 'cr_graverobbing:loot', ('returned the wallet: $%d'):format(amount))
-    return { amount = amount }
+    return { amount = amount, card = giveCard(src) }
 end
 
 ---Admins set the chapel door by standing at it, facing it.
