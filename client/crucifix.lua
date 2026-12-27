@@ -57,7 +57,7 @@ local function hold()
     if not State.risen then FX.subtitle(locale('cross_quiet'), 4500) end
 
     local start, met = GetGameTimer(), State.risen
-    while mayHold() do
+    while State.cross and mayHold() do
         Wait(0)
         local now = GetGameTimer()
         met = met or State.risen
@@ -78,6 +78,12 @@ exports('useCrucifix', function()
         readyAt = GetGameTimer() + 1500
         StopAnimTask(cache.ped, POSE, POSE_CLIP, 3.0)
     end)
+end)
+
+RegisterNetEvent('cr_graverobbing:client:crossBroke', function()
+    State.cross = false -- ends the hold; any zombies left come back
+    FX.sound('clang', { volume = 0.7, rate = 1.6 })
+    FX.subtitle(locale('cross_broke'), 5000)
 end)
 
 -- A nudge when one turns up in a grave, until the player has worked out what it does.

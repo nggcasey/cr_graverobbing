@@ -36,7 +36,7 @@ There is no SQL file to run. The tables `graverobbing_store` and `graverobbing_m
 |---|---|---|
 | `shovel` | Needed to dig, and wears out | You choose, for example a hardware shop |
 | `antipsychotics` | Stops hallucinations | You choose, for example the EMS armoury |
-| `silver_crucifix` | Held up, it drives zombies back and destroys them. Never used up | Graves |
+| `silver_crucifix` | Held up, it drives zombies back and destroys them. Wears out a little with each one | Graves |
 | `bone_fragment`, `antique_coin`, `gold_tooth`, `old_locket`, `pocket_watch`, `mourning_ring`, `human_skull`, `cursed_idol` | Loot | Graves |
 
 `money` is also in the default loot and comes with ox_inventory. Loot that ox_inventory does not know is skipped, and the server console lists what is missing at startup.

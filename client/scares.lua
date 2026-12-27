@@ -524,7 +524,10 @@ local function runZombie(spot, over)
     if not DoesEntityExist(zombie) then return end
     local killed = IsPedDeadOrDying(zombie, true)
     if killed then Wait(3500) end
-    if banished then SetResourceKvpInt('crossUsed', 1) end -- no more hints needed
+    if banished then
+        SetResourceKvpInt('crossUsed', 1) -- no more hints needed
+        if not imagined then TriggerServerEvent('cr_graverobbing:server:banished') end -- what is not there cannot wear silver down
+    end
     -- crumbles away
     local at = GetEntityCoords(zombie)
     FX.smoke(at, 0.8)

@@ -75,6 +75,7 @@ return {
             { key = 'zombieHealth', type = 'int', min = 20, max = 1000, default = 160, label = 'Zombie health', group = 'Zombies' },
             { key = 'zombieDamage', type = 'int', min = 0, max = 60, default = 9, label = 'Zombie damage per hit', group = 'Zombies' },
             { key = 'zombieRunners', type = 'int', min = 0, max = 100, default = 30, unit = '%', label = 'Runners', help = 'Share of zombies that run instead of shamble.', group = 'Zombies' },
+            { key = 'crucifixWear', type = 'int', min = 0, max = 100, default = 10, unit = '%', label = 'Crucifix wear per zombie', help = 'Durability a silver crucifix loses for each zombie it destroys. It crumbles at 0%. 0 means it never wears out.', group = 'Zombies' },
             { key = 'ghostSpeed', type = 'number', min = 1, max = 9, step = 0.1, default = 5.2, unit = 'm/s', label = 'Ghost speed', help = 'A sprinting player covers roughly 7 m/s.', group = 'Ghost' },
             { key = 'ghostDamage', type = 'int', min = 0, max = 60, default = 12, label = 'Ghost damage per touch', group = 'Ghost' },
             { key = 'ghostSeconds', type = 'int', min = 10, max = 180, default = 45, unit = 's', label = 'Ghost lasts at most', group = 'Ghost' },

@@ -2,6 +2,7 @@ local Store = require 'server.store'
 local Security = require 'server.security'
 local Sessions = require 'server.sessions'
 local Mind = require 'server.mind'
+local wearCrucifix = require 'server.crucifix'
 require 'server.admin'
 
 
@@ -32,6 +33,11 @@ RegisterNetEvent('cr_graverobbing:server:tool', function(token, inHand)
     local src = source
     if not Security.allow(src, 'tool', 5000, 12) then return end
     Sessions.tool(src, token, inHand)
+end)
+
+RegisterNetEvent('cr_graverobbing:server:banished', function()
+    local src = source
+    if Security.allow(src, 'banished', 5000, 8) then wearCrucifix(src) end
 end)
 
 AddEventHandler('playerDropped', function()
