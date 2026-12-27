@@ -436,6 +436,16 @@ local function climbOut(zombie, spot, heading, runner)
     if math.abs(now.z - 1.0 - ground) > 0.8 then SetEntityCoordsNoOffset(zombie, now.x, now.y, ground + 1.0, false, false, false) end
 end
 
+---True while the player holds a crucifix up at this spot. Once afraid, they stay afraid from further off.
+local function warded(it, afraid)
+    if not State.cross then return false end
+    local me, forward = GetEntityCoords(cache.ped), GetEntityForwardVector(cache.ped)
+    local dx, dy = it.x - me.x, it.y - me.y
+    local distance = math.sqrt(dx * dx + dy * dy)
+    if distance > (afraid and 22.0 or 13.0) then return false end
+    return distance < 1.5 or (dx * forward.x + dy * forward.y) / distance > 0.4
+end
+
 local function runZombie(spot, over)
     local models = FX.models(assets.peds.zombies)
     local runner = math.random() * 100 < settings().zombieRunners
@@ -461,6 +471,7 @@ local function runZombie(spot, over)
     local speed = runner and 3.0 or 1.0
     local nextGroan, nextHit, nextPath = 0, 0, 0
     local voice = 0.82 + math.random() * 0.3
+    local afraid, fear, limit, banished = false, 0, math.random(1500, 2700), false
 
     while DoesEntityExist(zombie) and not IsPedDeadOrDying(zombie, true) and not over() do
         local now, me, it = GetGameTimer(), GetEntityCoords(cache.ped), GetEntityCoords(zombie)
@@ -473,7 +484,21 @@ local function runZombie(spot, over)
             end })
         end
 
-        if distance < 1.55 and now > nextHit and not IsPedRagdoll(zombie) then
+        if warded(it, afraid) then
+            fear = fear + 120
+            if fear >= limit then
+                banished = true
+                break
+            end
+            if not afraid then
+                afraid = true
+                FX.sound('snarl', { coords = it, rate = voice * 1.25, range = 32.0, volume = 1.0 })
+                TaskSmartFleePed(zombie, cache.ped, 60.0, -1, false, false)
+                SetPedKeepTask(zombie, true)
+            end
+        elseif afraid then
+            afraid, nextPath = false, 0 -- the crucifix came down, so it turns round again
+        elseif distance < 1.55 and now > nextHit and not IsPedRagdoll(zombie) then
             nextHit = now + math.random(1300, 2100)
             nextPath = now + 950
             TaskTurnPedToFaceEntity(zombie, cache.ped, 300)
@@ -499,9 +524,14 @@ local function runZombie(spot, over)
     if not DoesEntityExist(zombie) then return end
     local killed = IsPedDeadOrDying(zombie, true)
     if killed then Wait(3500) end
+    if banished then SetResourceKvpInt('crossUsed', 1) end -- no more hints needed
     -- crumbles away
     local at = GetEntityCoords(zombie)
     FX.smoke(at, 0.8)
+    if banished then
+        FX.sound('banish', { coords = at, range = 35.0, volume = 0.9 })
+        FX.burst('scr_rcbarry1', 'scr_alien_disintegrate', at.x, at.y, at.z, 0.8)
+    end
     for alpha = 250, 0, -25 do
         SetEntityAlpha(zombie, alpha, false)
         Wait(40)
@@ -511,7 +541,7 @@ local function runZombie(spot, over)
 end
 
 function major.zombies(ctx)
-    State.threat = true
+    State.threat, State.risen = true, true
     local origin = graveSpot(ctx)
     local amount = math.max(1, math.min(8, ctx.amount or settings().zombieMin))
     local stopAt, left, cancelled = GetGameTimer() + 180000, amount, false
@@ -530,6 +560,13 @@ function major.zombies(ctx)
         return cancelled or soothed or dead() or GetGameTimer() > stopAt or #(GetEntityCoords(cache.ped) - origin) > 85.0
     end
 
+    CreateThread(function()
+        Wait(7000)
+        if left < 1 or over() or State.cross or GetResourceKvpInt('crossUsed') == 1 then return end
+        local carrying = (exports.ox_inventory:GetItemCount('silver_crucifix') or 0) > 0
+        FX.subtitle(locale(carrying and 'hint_cross_carried' or 'hint_cross_none'), 6000)
+    end)
+
     for i = 1, amount do
         CreateThread(function()
             Wait((i - 1) * math.random(500, 1400))
@@ -545,7 +582,7 @@ function major.zombies(ctx)
             Wait(250)
         end
         FX.music(false)
-        State.threat = false
+        State.threat, State.risen = false, false
         if not dead() then FX.say(math.random() < 0.5 and 'GENERIC_CURSE_HIGH' or 'GENERIC_CURSE_MED', nil, true) end
     end)
 end
@@ -900,7 +937,7 @@ function Scares.play(name, ctx)
         RenderScriptCams(false, false, 0, true, false)
         if IsScreenFadedOut() or IsScreenFadingOut() then DoScreenFadeIn(300) end
         FX.music(false)
-        State.threat = false
+        State.threat, State.risen = false, false
     end
 end
 

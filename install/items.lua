@@ -43,7 +43,9 @@
 	['silver_crucifix'] = {
 		label = 'Silver Crucifix',
 		weight = 90,
-		description = 'Cold, no matter how long you hold it.',
+		consume = 0,
+		description = 'Cold, no matter how long you hold it. Some things can\'t bear the sight of it.',
+		client = { export = 'cr_graverobbing.useCrucifix' },
 	},
 
 	['old_locket'] = {

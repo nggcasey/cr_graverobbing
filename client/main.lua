@@ -6,6 +6,7 @@ local Scene = require 'client.scene'
 local Detect = require 'client.detect'
 local Scares = require 'client.scares'
 local Mind = require 'client.mind'
+require 'client.crucifix'
 require 'client.admin'
 
 local KEY_ACT, KEY_LEAVE, KEY_BODY = 38, 73, 47 -- INPUT_PICKUP, INPUT_VEH_DUCK, INPUT_DETONATE
@@ -651,9 +652,7 @@ local function selfie()
     end
 
     FX.subtitle(locale(TROUBLE[reply.outcome]), 4500)
-    if reply.outcome == 'reward' then
-        showFinds(reply)
-    elseif reply.outcome == 'zombies' then
+    if reply.outcome == 'zombies' then
         Scares.play('zombies', { scene = session.scene, amount = reply.amount })
     elseif reply.outcome == 'haunt' then
         Scares.haunt(reply.minutes)
@@ -789,6 +788,17 @@ end
 
 RegisterNetEvent('cr_graverobbing:client:ended', function(reason)
     if State.session then endSession(reason) end
+end)
+
+---The money for a selfie has arrived. Without a phone on them, the player gets the message on screen instead.
+RegisterNetEvent('cr_graverobbing:client:deadText', function(message, texted)
+    local ok, hasPhone = pcall(function() return exports.qbx_npwd:HasPhone() end)
+    if texted and (not ok or hasPhone) then
+        FX.subtitle(locale('dead_text'), 5000)
+    else
+        exports.qbx_core:Notify(message, 'inform', 10000)
+    end
+    FX.sound('whisper_2', { volume = 0.5 })
 end)
 
 ---Item use: `client = { export = 'cr_graverobbing.useShovel' }` in ox_inventory.

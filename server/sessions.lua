@@ -15,6 +15,7 @@ local Security = require 'server.security'
 local Loot = require 'server.loot'
 local Police = require 'server.police'
 local Mind = require 'server.mind'
+local Afterlife = require 'server.afterlife'
 
 local Sessions = {}
 
@@ -518,13 +519,10 @@ function Sessions.selfie(src, token)
     local result = { scare = s.enabled }
 
     if chance(Store.settings.general.selfieReward) then
-        local items = {}
-        for _ = 1, 4 do -- the payoff is never an empty one
-            items = Loot.roll(3)
-            if #items > 0 then break end
-        end
+        local general = Store.settings.general
         result.outcome = 'reward'
-        result.found, result.best, result.dropped = handOut(src, session, items, 'selfie')
+        session.looted = true
+        Afterlife.pay(session.cid, math.random(general.selfieMin, general.selfieMax))
     else
         result.outcome = s.enabled and weighted(TROUBLE) or 'police'
         if result.outcome == 'zombies' then

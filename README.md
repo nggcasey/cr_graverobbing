@@ -36,11 +36,16 @@ There is no SQL file to run. The tables `graverobbing_store` and `graverobbing_m
 |---|---|---|
 | `shovel` | Needed to dig, and wears out | You choose, for example a hardware shop |
 | `antipsychotics` | Stops hallucinations | You choose, for example the EMS armoury |
-| `bone_fragment`, `antique_coin`, `gold_tooth`, `silver_crucifix`, `old_locket`, `pocket_watch`, `mourning_ring`, `human_skull`, `cursed_idol` | Loot | Graves |
+| `silver_crucifix` | Held up, it drives zombies back and destroys them. Never used up | Graves |
+| `bone_fragment`, `antique_coin`, `gold_tooth`, `old_locket`, `pocket_watch`, `mourning_ring`, `human_skull`, `cursed_idol` | Loot | Graves |
 
 `money` is also in the default loot and comes with ox_inventory. Loot that ox_inventory does not know is skipped, and the server console lists what is missing at startup.
 
 To sell an item in an ox_inventory shop, add a line such as `{ name = 'antipsychotics', price = 50 }` to that shop's `inventory` in `ox_inventory/data/shops.lua`.
+
+### Upgrading to 1.3.0
+
+Copy the new `silver_crucifix` entry from `install/items.lua` over the old one in `ox_inventory/data/items.lua`, then restart the whole server.
 
 ### Upgrading from `graverobbing`
 
@@ -51,9 +56,10 @@ Remove the old folder, change `ensure graverobbing` to `ensure cr_graverobbing`,
 - At night in a cemetery, use ox_target on a headstone, or use the shovel from your inventory while facing one.
 - **Digging:** press E when the marker is in the green. Missing hits rock, which makes noise and can drop soil back into the hole. Difficulty sets how many good hits each scoop needs.
 - **Opening:** press E four times to smash the lid.
-- **The body:** press G at the open coffin to lift it out, then G again to check underneath. Use ox_target on the body to frisk it or take a selfie with it. Frisking pays well, but sometimes the body objects and you get nothing. The selfie always ends badly for your nerves, and either pays out or causes trouble.
+- **The body:** press G at the open coffin to lift it out, then G again to check underneath. Use ox_target on the body to frisk it or take a selfie with it. Frisking pays well, but sometimes the body objects and you get nothing. The selfie always ends badly for your nerves. It either causes trouble or earns a text from the dead, with money sent to the robber's bank. The text goes through npwd when it is running, and shows on screen otherwise.
 - **Searching:** hold E. After each search you can walk away or go deeper. Going deeper means better loot, more dread and more chance of a witness.
 - If something attacks, you are free to fight or run. Come back to the grave afterwards and carry on.
+- **Zombies** run from a silver crucifix. Use it from the inventory and face them until they fall apart. Players are only given hints about this, and the hints stop once they have done it.
 - Ghosts cannot be shot. Hold a flashlight beam on them, or outrun them.
 
 ## Admin panel: `/graveadmin`

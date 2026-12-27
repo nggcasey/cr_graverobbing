@@ -97,7 +97,8 @@ function Validate.settings(input, current, itemExists, onlySection)
 
     -- pairs that must be the right way round
     local s, l = out.scares, out.lootRules
-    local m = out.mind
+    local m, g = out.mind, out.general
+    if g.selfieMin > g.selfieMax then g.selfieMin, g.selfieMax = g.selfieMax, g.selfieMin end
     if m.everyMin > m.everyMax then m.everyMin, m.everyMax = m.everyMax, m.everyMin end
     if s.zombieMin > s.zombieMax then s.zombieMin, s.zombieMax = s.zombieMax, s.zombieMin end
     if l.rollsMin > l.rollsMax then l.rollsMin, l.rollsMax = l.rollsMax, l.rollsMin end

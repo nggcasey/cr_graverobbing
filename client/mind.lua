@@ -23,9 +23,12 @@ local function loop(id)
             count = count + 1
             local ok, err = pcall(Scares.hallucinate) -- one failed episode must not end the illness
             if not ok then lib.print.error(('hallucination failed: %s'):format(err)) end
-            if count % 3 == 0 then
+            if count == 1 or count % 2 == 0 then
                 Wait(9000)
-                if run == id and not State.threat then FX.subtitle(locale('mind_hint'), 6000) end
+                if run == id and not State.threat then 
+                    local carrying = (exports.ox_inventory:GetItemCount('antipsychotics') or 0) > 0
+                    FX.subtitle(locale(carrying and 'mind_hint_carried' or 'mind_hint_' .. math.random(3)), 7000)
+                end
             end
             local s = State.config.mind
             local resume = GetGameTimer() + math.random(s.everyMin * 60000, s.everyMax * 60000)

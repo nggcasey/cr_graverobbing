@@ -24,7 +24,9 @@ return {
             { key = 'hourlyLimit', type = 'int', min = 0, max = 100, default = 10, label = 'Coffins per player per hour', help = '0 means no limit.' },
             { key = 'bodyEnabled', type = 'bool', default = true, label = 'Bodies can be lifted out', help = 'Lets the robber check underneath, frisk the body and take a photo with it.', group = 'The body' },
             { key = 'friskRisk', type = 'int', min = 0, max = 100, default = 40, unit = '%', label = 'Frisking goes wrong', help = 'Otherwise the pockets pay well. When it goes wrong they give nothing: a grab, a dirty needle, the dead rising or something following.', group = 'The body' },
-            { key = 'selfieReward', type = 'int', min = 0, max = 100, default = 55, unit = '%', label = 'Selfie pays off', help = 'Otherwise it causes trouble: the dead rise, police are told, or something follows.', group = 'The body' },
+            { key = 'selfieReward', type = 'int', min = 0, max = 100, default = 55, unit = '%', label = 'Selfie pays off', help = 'The dead text the robber and send money to their bank. Otherwise it causes trouble: the dead rise, police are told, or something follows.', group = 'The body' },
+            { key = 'selfieMin', type = 'int', min = 1, max = 100000, default = 150, unit = '$', label = 'Least sent for a selfie', group = 'The body' },
+            { key = 'selfieMax', type = 'int', min = 1, max = 100000, default = 600, unit = '$', label = 'Most sent for a selfie', group = 'The body' },
         },
     },
     {
