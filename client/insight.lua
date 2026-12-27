@@ -295,7 +295,7 @@ function Insight.reveal(tip)
     Insight.set(tip)
     if State.threat or dead() then return end -- the marker is enough while running for your life
     if tip.stage == 2 then return FX.subtitle(locale('wallet_hint'), 9000) end -- already carrying it
-    FX.sound('whisper_1', { volume = 0.9 })
+    FX.sound('heaven', { volume = 0.9 }) -- something good is up there
     FX.warp(7000)
     FX.subtitle(locale('tip_vision'), 9000)
     vision(tip)

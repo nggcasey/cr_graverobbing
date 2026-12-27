@@ -803,6 +803,11 @@ local REPLIES = {
         { 'PBZB_ARAH', 'GENERIC_INSULT_HIGH' }, -- "Pfft. Okay."
     },
     broke = { { 'PBZB_AHAB2', 'GENERIC_INSULT_MED' } }, -- "I won't give it to charity. I am a charity."
+    sorry = { -- no insults for good manners
+        { 'PBZB_ARAH' }, -- "Pfft. Okay."
+        { 'PBZB_AHAB2' }, -- "I won't give it to charity. I am a charity."
+        { 'PBZB_AHAC1', 'PBZB_AHAC2' }, -- "I am a very sad and lonely man named... Graham."
+    },
     ignore = {
         { 'GENERIC_WHATEVER', 'GENERIC_INSULT_MED' },
         { 'GENERIC_INTERRUPT_ANNOYED', 'GENERIC_INSULT_MED' },
@@ -810,20 +815,25 @@ local REPLIES = {
 }
 
 local KEY_PAY, KEY_REFUSE = 38, 47 -- INPUT_PICKUP, INPUT_DETONATE
+local PRICE = 20 -- what server/wallet.lua charges
 
 ---Waits for the player to answer his offer.
----@return 'pay'|'refuse'|'ignore'
+---Without the money he can't offer it, only say sorry. The server checks the cash again when he pays.
+---@return 'pay'|'sorry'|'refuse'|'ignore' choice, boolean broke
 local function answer(actor)
+    local broke = false
     local stop = GetGameTimer() + 15000
     while GetGameTimer() < stop do
         Wait(0)
         if State.threat or dead() or not DoesEntityExist(actor) then break end
         if #(GetEntityCoords(cache.ped) - GetEntityCoords(actor)) > 9.0 then break end
-        FX.help(locale('actor_help'))
-        if IsControlJustPressed(0, KEY_PAY) then return 'pay' end
-        if IsControlJustPressed(0, KEY_REFUSE) then return 'refuse' end
+        local money = QBX.PlayerData.money
+        broke = money ~= nil and (money.cash or 0) < PRICE
+        FX.help(locale(broke and 'actor_help_broke' or 'actor_help'))
+        if IsControlJustPressed(0, KEY_PAY) then return broke and 'sorry' or 'pay', broke end
+        if IsControlJustPressed(0, KEY_REFUSE) then return 'refuse', broke end
     end
-    return 'ignore'
+    return 'ignore', broke
 end
 
 ---@return fun(): boolean true once there is nobody left to talk to
@@ -900,7 +910,7 @@ local function meetActor(actor, spot, heading)
 
     local answered = false
     CreateThread(function() FX.recorded(actor, 'ZOMBIE', 'GENERIC_HOWS_IT_GOING', function() return answered end) end)
-    local choice = answer(actor)
+    local choice, broke = answer(actor)
     answered = true
     Wait(100) -- lets the offer stop before the reply starts
     if choice == 'pay' then
@@ -910,7 +920,10 @@ local function meetActor(actor, spot, heading)
             return Insight.reveal(reply.tip) -- paid for, so it arrives even if they walked off
         end
         if not reply or reply.error ~= 'broke' then return end
-        choice = 'broke'
+        choice, broke = 'broke', true
+    elseif choice == 'sorry' then
+        FX.say('APOLOGY_NO_TROUBLE', nil, true)
+        Wait(1800)
     end
 
     if DoesEntityExist(actor) then
@@ -920,8 +933,9 @@ local function meetActor(actor, spot, heading)
         Wait(500)
     end
     if State.threat or dead() then return end
+    if choice == 'sorry' then return FX.subtitle(locale('sorry_hint'), 8000) end
     FX.sound('whisper_2', { volume = 0.6 })
-    FX.subtitle(locale(choice == 'broke' and 'regret_broke' or 'regret_' .. math.random(3)), 8000)
+    FX.subtitle(locale(broke and 'regret_broke' or 'regret_' .. math.random(3)), 8000)
 end
 
 function major.actor(ctx)

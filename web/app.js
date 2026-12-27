@@ -14,9 +14,64 @@ function ensureAudio() {
   audio.limit = audio.createDynamicsCompressor();
   audio.limit.threshold.value = -6; audio.limit.ratio.value = 12; audio.limit.attack.value = 0.002;
   audio.limit.connect(audio.destination);
+  buffers.heaven = heaven(audio.sampleRate).catch(() => null);
   for (const name of SOUNDS) {
     buffers[name] = fetch(`sounds/${name}.ogg`).then((r) => r.arrayBuffer()).then((b) => audio.decodeAudioData(b)).catch(() => null);
   }
+}
+
+/** A choir swelling on a warm major chord with a harp climbing over it. Made here rather than recorded, so there is no file. */
+function heaven(rate) {
+  const seconds = 10, ctx = new OfflineAudioContext(2, rate * seconds, rate);
+  const hall = ctx.createConvolver(), tail = ctx.createBuffer(2, rate * 3, rate), out = ctx.createGain(), wet = ctx.createGain();
+  for (let c = 0; c < 2; c++) {
+    const d = tail.getChannelData(c);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
+  }
+  hall.buffer = tail; wet.gain.value = 0.5;
+  out.gain.setValueAtTime(1, 7.5); out.gain.linearRampToValueAtTime(0, seconds - 0.05);
+  hall.connect(wet).connect(out).connect(ctx.destination);
+  const place = (pan) => { const p = ctx.createStereoPanner(); p.pan.value = pan; p.connect(out); p.connect(hall); return p; };
+
+  // the choir: detuned voices through the resonances of an open "ah"
+  const choir = ctx.createGain();
+  choir.gain.setValueAtTime(0, 0); choir.gain.linearRampToValueAtTime(0.09, 2.2); choir.gain.setValueAtTime(0.09, 5.5); choir.gain.linearRampToValueAtTime(0, 8.5);
+  choir.connect(place(0));
+  for (const [hz, q, level] of [[700, 5, 1], [1150, 7, 0.5], [2700, 9, 0.16]]) {
+    const vowel = ctx.createBiquadFilter(), gain = ctx.createGain();
+    vowel.type = 'bandpass'; vowel.frequency.value = hz; vowel.Q.value = q; gain.gain.value = level;
+    choir.input = choir.input || ctx.createGain();
+    choir.input.connect(vowel).connect(gain).connect(choir);
+  }
+  const body = ctx.createBiquadFilter();
+  body.type = 'lowpass'; body.frequency.value = 500; choir.input.connect(body).connect(choir);
+  for (const hz of [146.83, 220, 293.66, 369.99, 440, 587.33]) { // D major
+    for (const cents of [-9, 0, 8]) {
+      const voice = ctx.createOscillator(), vibrato = ctx.createOscillator(), depth = ctx.createGain();
+      voice.type = 'sawtooth'; voice.frequency.value = hz; voice.detune.value = cents;
+      vibrato.frequency.value = 4.6 + cents / 20; depth.gain.value = 7;
+      vibrato.connect(depth).connect(voice.detune);
+      voice.connect(choir.input); voice.start(); vibrato.start();
+    }
+  }
+  // the harp
+  [293.66, 369.99, 440, 587.33, 739.99, 880, 1174.66, 1479.98, 1760].forEach((hz, i) => {
+    const at = 0.25 + i * 0.27, pluck = ctx.createGain();
+    pluck.gain.setValueAtTime(0, at); pluck.gain.linearRampToValueAtTime(0.16, at + 0.008); pluck.gain.exponentialRampToValueAtTime(0.0005, at + 2.6);
+    pluck.connect(place(-0.5 + i / 8));
+    for (const [times, level] of [[1, 1], [2, 0.25], [3, 0.08]]) {
+      const string = ctx.createOscillator(), gain = ctx.createGain();
+      string.frequency.value = hz * times; gain.gain.value = level;
+      string.connect(gain).connect(pluck); string.start(at); string.stop(at + 2.7);
+    }
+  });
+  return ctx.startRendering().then((buffer) => {
+    const sides = [buffer.getChannelData(0), buffer.getChannelData(1)];
+    let peak = 0;
+    for (const d of sides) for (const v of d) peak = Math.max(peak, Math.abs(v));
+    if (peak) for (const d of sides) for (let i = 0; i < d.length; i++) d[i] *= 0.7 / peak;
+    return buffer;
+  });
 }
 
 const clampPan = (v) => Math.max(-1, Math.min(1, v || 0));
