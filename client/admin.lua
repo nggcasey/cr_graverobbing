@@ -48,7 +48,7 @@ RegisterNUICallback('request', function(body, reply)
     reply(result)
 end)
 
----Plays a scare on the admin only. Purely local, so there is nothing to abuse.
+---Plays a scare on the admin only. The one exception is the Vinewood Zombie, whom everyone nearby can see.
 RegisterNUICallback('preview', function(body, reply)
     reply({})
     if State.session or State.threat or State.busy or State.talking then return end

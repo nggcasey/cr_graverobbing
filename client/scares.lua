@@ -1,6 +1,7 @@
 --[[
     The hauntings. Every ped and prop here is created locally and never networked,
     so only the person who disturbed the grave can see, hear or be hurt by them.
+    The Vinewood Zombie is the exception: client/show.lua gives everyone nearby their own copy of him.
 
     Small scares return at once and play in the background.
     Big scares that chase the player set State.threat until they are over.
@@ -10,6 +11,7 @@ local FX = require 'client.fx'
 local Scene = require 'client.scene'
 local State = require 'client.state'
 local Insight = require 'client.insight'
+local Show = require 'client.show'
 
 local Scares = {}
 
@@ -300,7 +302,7 @@ end
 
 local major = {}
 
----Holds on the coffin in silence, then puts a face in the camera.
+---Holds on the coffin in silence, then puts a face in the camera. `ctx.quick` skips the silence and what follows.
 function major.jumpscare(ctx)
     local models = ctx.model and { ctx.model } or FX.models(assets.peds.zombies)
     if #models == 0 then return minor.whisper() end
@@ -325,15 +327,15 @@ function major.jumpscare(ctx)
     local cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', eye.x, eye.y, eye.z, 0.0, 0.0, 0.0, 48.0, false, 2)
     PointCamAtCoord(cam, look.x, look.y, look.z)
     SetCamActive(cam, true)
-    RenderScriptCams(true, true, 900, true, false)
+    RenderScriptCams(true, not ctx.quick, 900, true, false)
     ShakeCam(cam, 'HAND_SHAKE', 0.5)
 
     FX.hush(true)
-    FX.sound('creak', { volume = 0.7 })
+    if not ctx.quick then FX.sound('creak', { volume = 0.7 }) end
     if scene then Scene.snuff(ctx.scene, 5200) end
 
     -- the quiet part
-    local start, hold = GetGameTimer(), 2300 + math.random(0, 1500)
+    local start, hold = GetGameTimer(), ctx.quick and 0 or 2300 + math.random(0, 1500)
     while GetGameTimer() - start < hold do
         local t = (GetGameTimer() - start) / hold
         SetCamFov(cam, 48.0 - t * 14.0)
@@ -381,6 +383,7 @@ function major.jumpscare(ctx)
     FX.delete(zombie)
     RenderScriptCams(false, false, 0, true, false)
     DestroyCam(cam, false)
+    if ctx.quick then return FX.hush(false) end
     Wait(350)
     FX.anim(ped, 'reaction@back_away@m', '0', 0, 1600)
     Wait(1300)
@@ -819,13 +822,14 @@ local PRICE = 20 -- what server/wallet.lua charges
 
 ---Waits for the player to answer his offer.
 ---Without the money he can't offer it, only say sorry. The server checks the cash again when he pays.
+---@param hit fun(): boolean the player attacked him
 ---@return 'pay'|'sorry'|'refuse'|'ignore' choice, boolean broke
-local function answer(actor)
+local function answer(actor, hit)
     local broke = false
-    local stop = GetGameTimer() + 15000
+    local stop = GetGameTimer() + 20000
     while GetGameTimer() < stop do
         Wait(0)
-        if State.threat or dead() or not DoesEntityExist(actor) then break end
+        if hit() or State.threat or dead() or not DoesEntityExist(actor) then break end
         if #(GetEntityCoords(cache.ped) - GetEntityCoords(actor)) > 9.0 then break end
         local money = QBX.PlayerData.money
         broke = money ~= nil and (money.cash or 0) < PRICE
@@ -837,17 +841,24 @@ local function answer(actor)
 end
 
 ---@return fun(): boolean true once there is nobody left to talk to
-local function lostAudience(actor)
+local function lostAudience(actor, hit)
     return function()
-        return State.threat or dead() or not DoesEntityExist(actor)
+        return hit() or State.threat or dead() or not DoesEntityExist(actor)
             or #(GetEntityCoords(cache.ped) - GetEntityCoords(actor)) > 12.0
     end
+end
+
+---One of his recordings, heard by everyone nearby.
+local function voiced(actor, line, stop)
+    if stop and stop() then return end
+    Show.tell('line', line)
+    FX.recorded(actor, 'ZOMBIE', line, stop)
 end
 
 local function speak(actor, lines, stop)
     for i = 1, #lines do
         if stop() then return end
-        FX.recorded(actor, 'ZOMBIE', lines[i], stop)
+        voiced(actor, lines[i], stop)
     end
 end
 
@@ -880,43 +891,62 @@ local function perform(actor, session, done)
 end
 
 ---Twenty dollars of therapy: he only ever talks about himself.
-local function therapy(actor)
-    local lost, over = lostAudience(actor), false
-    FX.recorded(actor, 'ZOMBIE', 'PBZB_AQAF', lost) -- "Thank you."
-    local session = SESSIONS[math.random(#SESSIONS)]
+local function therapy(actor, hit)
+    local lost, over = lostAudience(actor, hit), false
+    voiced(actor, 'PBZB_AQAF', lost) -- "Thank you."
+    local pick = math.random(#SESSIONS)
+    local session = SESSIONS[pick]
+    Show.tell('act', pick)
     CreateThread(function()
         perform(actor, session, function() return over or lost() end)
     end)
     speak(actor, session.lines, lost)
     over = true
+    Show.tell('quiet')
     FX.quiet(actor)
 end
 
----Everyone braces for an attack. It is an actor, and he has a side business.
-local function meetActor(actor, spot, heading)
+local function emerge(actor, spot, heading)
     SetEntityVisible(actor, false, false)
-    SetEntityInvincible(actor, true)
-    FX.hush(true)
     FX.sound('groan_1', { coords = spot, range = 25.0 })
-    FX.music(true)
     climbOut(actor, spot, heading, false)
+end
+
+---Off he goes, and a puff of smoke once he is out of sight.
+local function runOff(actor, from, scared)
+    ClearPedTasks(actor)
+    TaskSmartFleePed(actor, from, 150.0, -1, false, false)
+    if scared then CreateThread(function() FX.recorded(actor, 'ZOMBIE', 'GENERIC_FRIGHTENED_HIGH') end) end
+    Wait(9000)
+    if DoesEntityExist(actor) then FX.smoke(GetEntityCoords(actor), 0.6) end
+end
+
+---Everyone braces for an attack. It is an actor, and he has a side business.
+---@param hit fun(): boolean the player attacked him, so he wants nothing more to do with them
+local function meetActor(actor, spot, heading, hit)
+    Show.protect(actor)
+    Show.begin('zombie', spot, heading)
+    FX.hush(true)
+    FX.music(true)
+    emerge(actor, spot, heading)
     TaskTurnPedToFaceEntity(actor, cache.ped, 1200)
     Wait(1300)
     FX.music(false)
 
-    FX.recorded(actor, 'ZOMBIE', 'GENERIC_HI')
+    voiced(actor, 'GENERIC_HI', hit)
     FX.say('GENERIC_SHOCKED_HIGH', nil, true)
     Wait(1500)
 
     local answered = false
-    CreateThread(function() FX.recorded(actor, 'ZOMBIE', 'GENERIC_HOWS_IT_GOING', function() return answered end) end)
-    local choice, broke = answer(actor)
+    CreateThread(function() voiced(actor, 'GENERIC_HOWS_IT_GOING', function() return answered or hit() end) end)
+    local choice, broke = answer(actor, hit)
     answered = true
     Wait(100) -- lets the offer stop before the reply starts
+    if hit() then return end
     if choice == 'pay' then
         local reply = lib.callback.await('cr_graverobbing:therapy', false)
         if reply and reply.tip then
-            if DoesEntityExist(actor) then therapy(actor) end
+            if DoesEntityExist(actor) then therapy(actor, hit) end
             return Insight.reveal(reply.tip) -- paid for, so it arrives even if they walked off
         end
         if not reply or reply.error ~= 'broke' then return end
@@ -929,10 +959,10 @@ local function meetActor(actor, spot, heading)
     if DoesEntityExist(actor) then
         TaskTurnPedToFaceEntity(actor, cache.ped, 800)
         local replies = REPLIES[choice]
-        speak(actor, replies[math.random(#replies)], function() return not DoesEntityExist(actor) end)
+        speak(actor, replies[math.random(#replies)], function() return hit() or not DoesEntityExist(actor) end)
         Wait(500)
     end
-    if State.threat or dead() then return end
+    if hit() or State.threat or dead() then return end
     if choice == 'sorry' then return FX.subtitle(locale('sorry_hint'), 8000) end
     FX.sound('whisper_2', { volume = 0.6 })
     FX.subtitle(locale(broke and 'regret_broke' or 'regret_' .. math.random(3)), 8000)
@@ -947,24 +977,81 @@ function major.actor(ctx)
 
     State.talking = true
     CreateThread(function()
-        local ok, err = pcall(meetActor, actor, spot, heading)
+        local struck, over = false, false
+        CreateThread(function()
+            while not over and not struck and DoesEntityExist(actor) do
+                struck = Show.struck(actor)
+                Wait(0)
+            end
+        end)
+        local ok, err = pcall(meetActor, actor, spot, heading, function() return struck end)
+        over = true
         State.talking = false -- whatever happened, the player gets their keys back
         FX.hush(false)
         if not ok then
             lib.print.error(('the Vinewood Zombie failed: %s'):format(err))
             FX.music(false)
         end
-        if DoesEntityExist(actor) then
-            SetEntityInvincible(actor, false)
-            ClearPedTasks(actor)
-            TaskSmartFleePed(actor, cache.ped, 150.0, -1, false, false)
-            Wait(9000)
-            if DoesEntityExist(actor) then FX.smoke(GetEntityCoords(actor), 0.6) end
-        end
+        Show.finish(struck)
+        if struck then FX.subtitle(locale('actor_hit'), 7000) end
+        if DoesEntityExist(actor) then runOff(actor, cache.ped, struck) end
         FX.delete(actor)
     end)
     Wait(6000)
 end
+
+local LIMBS = { 18905, 57005, 14201, 52301 } -- hands and feet
+local shocked = false
+
+---For whoever attacks him while he is with somebody else: his face, then ten seconds on the floor.
+---One flash at the start and none after it, because real seizures can be set off by flashing lights.
+local function shock(actor)
+    if shocked or dead() then return end
+    shocked = true
+    local claimed = not State.busy
+    State.busy = true
+    local ok, err = pcall(function()
+        if cache.vehicle then
+            TaskLeaveVehicle(cache.ped, cache.vehicle, 4160)
+            Wait(900)
+        end
+        if not State.threat and not State.talking then
+            Scares.play('jumpscare', { quick = true, model = GetEntityModel(actor), at = GetEntityCoords(actor) })
+        end
+        FX.subtitle(locale('seizure'), 10000)
+        local heart = FX.sound('heartbeat_loop', { loop = true, volume = 0.8, rate = 1.7 })
+        local stop, spark = GetGameTimer() + 10000, 0
+        while GetGameTimer() < stop and not dead() do
+            local ped, now = cache.ped, GetGameTimer()
+            if not IsPedRagdoll(ped) then SetPedToRagdoll(ped, 2500, 2500, 0, false, false, false) end
+            ApplyForceToEntity(ped, 1, math.random() * 3.0 - 1.5, math.random() * 3.0 - 1.5, math.random() * 1.2, 0.0, 0.0, 0.0,
+                GetPedBoneIndex(ped, LIMBS[math.random(#LIMBS)]), false, true, true, false, true)
+            if now > spark then
+                spark = now + 900
+                FX.burstOn('core', 'ent_dst_elec_fire_sp', ped, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.7)
+                FX.shake('SMALL_EXPLOSION_SHAKE', 0.06)
+                FX.rumble(500, 200)
+            end
+            Wait(120)
+        end
+        FX.stopSound(heart, 800)
+    end)
+    if claimed then State.busy = false end
+    if not ok then lib.print.error(('the shock failed: %s'):format(err)) end
+    Wait(1500) -- long enough to get up and think about it
+    shocked = false
+end
+
+Show.kinds.zombie = {
+    models = assets.peds.actor,
+    voice = 'ZOMBIE',
+    enter = emerge,
+    act = function(ped, index, done)
+        if SESSIONS[index] then perform(ped, SESSIONS[index], done) end
+    end,
+    leave = runOff,
+    struck = function(ped) CreateThread(function() shock(ped) end) end,
+}
 
 --------------------------------------------------------------------------------
 -- Taken home

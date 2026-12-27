@@ -23,6 +23,11 @@ end
 ---He climbed out of this player's grave, so they may pay him.
 function Wallet.offer(cid) offers[cid] = os.time() + 300 end
 
+function Wallet.offered(src)
+    local _, cid = characterOf(src)
+    return cid ~= nil and (offers[cid] or 0) >= os.time()
+end
+
 ---Where to go next, for players who are part of it.
 function Wallet.tip(src)
     local player = characterOf(src)

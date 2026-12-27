@@ -233,6 +233,7 @@ end
 local function listen(ped, talking, stop)
     local limit = GetGameTimer() + 1200
     while not talking() do
+        if stop and stop() then return true end
         if GetGameTimer() > limit or not DoesEntityExist(ped) then return false end
         Wait(0)
     end
@@ -271,6 +272,13 @@ function FX.recorded(ped, voice, line, stop)
     lib.print.warn(('the %s line %s did not play'):format(voice, line))
     return false
 end
+
+---Something to do with the hands while talking.
+function FX.gesture(ped)
+    FX.anim(ped, 'gestures@m@standing@casual', math.random() < 0.5 and 'gesture_hand_down' or 'gesture_easy_now', 48)
+end
+
+function FX.give(ped) FX.anim(ped, 'mp_common', 'givetake1_a', 48, 1800) end
 
 function FX.quiet(ped)
     if DoesEntityExist(ped) then StopCurrentPlayingSpeech(ped) end
@@ -359,6 +367,9 @@ function FX.warp(ms)
         AnimpostfxPlay(WARP .. 'Out', 0, false)
     end)
 end
+
+---Warm light around the edges of the screen, for the one pleasant thing out here.
+function FX.glow(ms) SendNUIMessage({ action = 'glow', ms = ms }) end
 
 function FX.lightning()
     if State.config and State.config.immersion.lightning then ForceLightningFlash() end

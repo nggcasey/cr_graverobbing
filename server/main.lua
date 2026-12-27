@@ -4,6 +4,7 @@ local Sessions = require 'server.sessions'
 local Mind = require 'server.mind'
 local Wallet = require 'server.wallet'
 local wearCrucifix = require 'server.crucifix'
+local Show = require 'server.show'
 require 'server.admin'
 
 
@@ -47,11 +48,13 @@ end)
 
 AddEventHandler('playerDropped', function()
     local src = source
+    Show.stop(src)
     Sessions.close(src)
     Security.clear(src)
 end)
 
 AddEventHandler('QBCore:Server:OnPlayerUnload', function(src)
+    Show.stop(src)
     Sessions.close(src)
 end)
 

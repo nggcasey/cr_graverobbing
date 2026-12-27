@@ -89,6 +89,8 @@
   "ghost_help": "~r~Run,~s~ or shine a ~y~flashlight~s~ on the spirit to burn it away.",
   "ghost_help_light": "Keep the ~y~beam~s~ on the spirit.",
   "blackout": "~c~How long were you down there?",
+  "actor_hit": "~c~You hit a man in make-up. He is not coming back for that. Whatever he had to say, he took it with him.",
+  "seizure": "~r~You are having a seizure.~s~ He was in the middle of a conversation with somebody else.",
   "actor_help": "~INPUT_PICKUP~ Give him $20~n~~INPUT_DETONATE~ Refuse",
   "actor_help_broke": "~INPUT_PICKUP~ Apologise, you don't have $20~n~~INPUT_DETONATE~ Refuse",
   "tip_vision": "~c~His lips stop, but you can still hear him. The hill above the graves. A bench with a name on it. Something underneath.",

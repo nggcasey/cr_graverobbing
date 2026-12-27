@@ -3,6 +3,7 @@
 local assets = require 'config.client'
 local State = require 'client.state'
 local FX = require 'client.fx'
+local Show = require 'client.show'
 
 local Insight = {}
 
@@ -86,10 +87,18 @@ local FAREWELL = 'PBJS_ACAB'    -- "Everything's gonna be okay. Like the therapi
 
 local function halt() return State.threat or dead() end
 
+---One of the reverend's recordings, heard by everyone nearby.
+local function voiced(ped, line)
+    if halt() then return end
+    Show.tell('line', line)
+    FX.recorded(ped, VOICE, line, halt)
+end
+
 local function say(ped, key, ms, line)
     if halt() then return end
-    if line then CreateThread(function() FX.recorded(ped, VOICE, line, halt) end) end
-    FX.anim(ped, 'gestures@m@standing@casual', math.random() < 0.5 and 'gesture_hand_down' or 'gesture_easy_now', 48)
+    if line then CreateThread(function() voiced(ped, line) end) end
+    FX.gesture(ped)
+    Show.tell('gesture')
     FX.subtitle(locale(key), ms)
     local stop = GetGameTimer() + ms
     while GetGameTimer() < stop and not halt() do Wait(50) end
@@ -120,6 +129,34 @@ local function bless()
     end)
 end
 
+local function fadeIn(ped)
+    for alpha = 0, 250, 25 do
+        SetEntityAlpha(ped, alpha, false)
+        Wait(50)
+    end
+    ResetEntityAlpha(ped)
+end
+
+local function fadeOut(ped)
+    for alpha = 250, 0, -25 do
+        if DoesEntityExist(ped) then SetEntityAlpha(ped, alpha, false) end
+        Wait(50)
+    end
+end
+
+Show.kinds.reverend = {
+    models = assets.peds.reverend,
+    voice = VOICE,
+    enter = function(ped, spot)
+        FX.sound('creak', { coords = spot, range = 25.0, volume = 0.7 })
+        fadeIn(ped)
+    end,
+    leave = function(ped)
+        FX.sound('creak', { coords = GetEntityCoords(ped), range = 25.0, volume = 0.5 })
+        fadeOut(ped)
+    end,
+}
+
 local function knock(tip)
     local reverend
     occupied('returning the wallet', function()
@@ -139,16 +176,13 @@ local function knock(tip)
         local z = FX.findGround(spot.x, spot.y, spot.z)
         reverend = FX.ped(FX.model(assets.peds.reverend), spot.x, spot.y, z, (tip.heading + 180.0) % 360.0)
         if reverend then
-            SetEntityInvincible(reverend, true)
-            for alpha = 0, 250, 25 do
-                SetEntityAlpha(reverend, alpha, false)
-                Wait(50)
-            end
-            ResetEntityAlpha(reverend)
+            Show.protect(reverend)
+            Show.begin('reverend', vec3(spot.x, spot.y, z), (tip.heading + 180.0) % 360.0)
+            fadeIn(reverend)
             TaskTurnPedToFaceEntity(reverend, cache.ped, 1000)
             say(reverend, 'reverend_1', 4500, 'GENERIC_HI')
             say(reverend, 'reverend_2', 6500)
-            if not halt() then FX.recorded(reverend, VOICE, RIGHT_THING, halt) end
+            voiced(reverend, RIGHT_THING)
             say(reverend, 'reverend_3', 6500)
         end
         if halt() then return end -- they still have the wallet and can knock again
@@ -157,24 +191,23 @@ local function knock(tip)
         if not reply or reply.error then return refused(reply) end
         Insight.set(nil)
         if reverend then
-            FX.anim(reverend, 'mp_common', 'givetake1_a', 48, 1800)
-            FX.anim(cache.ped, 'mp_common', 'givetake1_a', 48, 1800)
-            FX.recorded(reverend, VOICE, GIFT, halt)
+            FX.give(reverend)
+            FX.give(cache.ped)
+            Show.tell('give')
+            voiced(reverend, GIFT)
         end
         bless()
         if reverend then
-            FX.recorded(reverend, VOICE, BLESS, halt)
+            voiced(reverend, BLESS)
             say(reverend, 'reverend_4', 5000)
-            FX.recorded(reverend, VOICE, FAREWELL, halt)
+            voiced(reverend, FAREWELL)
         end
         FX.subtitle(locale(reply.card and 'wallet_returned_card' or 'wallet_returned', reply.amount), 8000)
     end)
     if reverend then
         FX.sound('creak', { volume = 0.5 })
-        for alpha = 250, 0, -25 do
-            if DoesEntityExist(reverend) then SetEntityAlpha(reverend, alpha, false) end
-            Wait(50)
-        end
+        Show.finish()
+        fadeOut(reverend)
         FX.delete(reverend)
     end
 end
@@ -276,6 +309,7 @@ local function vision(tip)
         while GetGameTimer() - start < length and not stop() do
             DisableAllControlActions(0)
             SetCamFov(cam, 55.0 - 20.0 * (GetGameTimer() - start) / length)
+            DrawLightWithRange(tip.x, tip.y, tip.z + 2.2, 255, 214, 140, 7.0, 5.0 * math.sin((GetGameTimer() - start) / length * math.pi))
             Wait(0)
         end
     end)
@@ -296,7 +330,7 @@ function Insight.reveal(tip)
     if State.threat or dead() then return end -- the marker is enough while running for your life
     if tip.stage == 2 then return FX.subtitle(locale('wallet_hint'), 9000) end -- already carrying it
     FX.sound('heaven', { volume = 0.9 }) -- something good is up there
-    FX.warp(7000)
+    FX.glow(9000)
     FX.subtitle(locale('tip_vision'), 9000)
     vision(tip)
 end

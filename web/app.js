@@ -129,6 +129,10 @@ function flash({ kind, strength }) {
   el.animate([{ opacity: Math.min(1, strength) }, { opacity: 0 }], { duration: ms, easing: 'ease-in' });
 }
 
+function glow({ ms }) {
+  $('glow').animate([{ opacity: 0 }, { opacity: 1, offset: 0.18 }, { opacity: 0.8, offset: 0.5 }, { opacity: 1, offset: 0.78 }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' });
+}
+
 /* ---------------------------------------------------------------- panel */
 let data = null, page = 'overview', draft = null, dirty = false, timer = null;
 const TIERS = ['common', 'uncommon', 'rare', 'legendary'];
@@ -420,7 +424,7 @@ $('keepsake').onclick = (e) => { if (e.target === $('keepsake')) post('closeCard
 window.addEventListener('keydown', (e) => { if (!$('keepsake').hidden && (e.key === 'Escape' || e.key === 'Backspace')) post('closeCard'); });
 
 const actions = {
-  play, update, stop, flash, card: showCard,
+  play, update, stop, flash, glow, card: showCard,
   dread: ({ value }) => { $('vignette').style.opacity = value * 0.9; },
   open: (m) => {
     data = m.data;
