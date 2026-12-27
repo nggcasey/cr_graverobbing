@@ -2,6 +2,7 @@ local Store = require 'server.store'
 local Security = require 'server.security'
 local Sessions = require 'server.sessions'
 local Mind = require 'server.mind'
+local Wallet = require 'server.wallet'
 local wearCrucifix = require 'server.crucifix'
 require 'server.admin'
 
@@ -26,7 +27,7 @@ register('selfie', 5000, 3, Sessions.selfie)
 
 register('sync', 10000, 4, function(src)
     while not Store.ready do Wait(100) end
-    return { config = Store.public(), scenes = Sessions.scenes(), afflicted = Mind.of(src), tip = Sessions.tip(src) }
+    return { config = Store.public(), scenes = Sessions.scenes(), afflicted = Mind.of(src), tip = Wallet.tip(src) }
 end)
 
 RegisterNetEvent('cr_graverobbing:server:tool', function(token, inHand)
@@ -35,7 +36,8 @@ RegisterNetEvent('cr_graverobbing:server:tool', function(token, inHand)
     Sessions.tool(src, token, inHand)
 end)
 
-register('therapy', 10000, 2, Sessions.therapy)
+register('therapy', 10000, 2, Wallet.pay)
+register('wallet', 5000, 3, Wallet.take)
 
 RegisterNetEvent('cr_graverobbing:server:banished', function()
     local src = source

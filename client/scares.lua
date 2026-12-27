@@ -898,16 +898,13 @@ local function meetActor(actor, spot, heading)
     FX.say('GENERIC_SHOCKED_HIGH', nil, true)
     Wait(1500)
 
-    local answered, spots = false, nil
-    CreateThread(function() spots = Insight.candidates() end)
+    local answered = false
     CreateThread(function() FX.zombieSay(actor, 'GENERIC_HOWS_IT_GOING', function() return answered end) end)
     local choice = answer(actor)
     answered = true
     Wait(100) -- lets the offer stop before the reply starts
     if choice == 'pay' then
-        local limit = GetGameTimer() + 3000
-        while not spots and GetGameTimer() < limit do Wait(0) end
-        local reply = lib.callback.await('cr_graverobbing:therapy', false, spots or {})
+        local reply = lib.callback.await('cr_graverobbing:therapy', false)
         if reply and reply.tip then
             if DoesEntityExist(actor) then therapy(actor) end
             return Insight.reveal(reply.tip) -- paid for, so it arrives even if they walked off

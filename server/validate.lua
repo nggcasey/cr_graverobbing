@@ -99,6 +99,7 @@ function Validate.settings(input, current, itemExists, onlySection)
     local s, l = out.scares, out.lootRules
     local m, g = out.mind, out.general
     if g.selfieMin > g.selfieMax then g.selfieMin, g.selfieMax = g.selfieMax, g.selfieMin end
+    if g.walletMin > g.walletMax then g.walletMin, g.walletMax = g.walletMax, g.walletMin end
     if m.everyMin > m.everyMax then m.everyMin, m.everyMax = m.everyMax, m.everyMin end
     if s.zombieMin > s.zombieMax then s.zombieMin, s.zombieMax = s.zombieMax, s.zombieMin end
     if l.rollsMin > l.rollsMax then l.rollsMin, l.rollsMax = l.rollsMax, l.rollsMin end

@@ -53,35 +53,6 @@ function Loot.roll(depth, random)
     return order
 end
 
----One item of a tier, whatever the odds of finding it would have been.
----@return { name: string, count: number, tier: string }?
-local function pickTier(tier)
-    local pool, total = {}, 0
-    for i = 1, #Store.loot do
-        local entry = Store.loot[i]
-        if entry.tier == tier and entry.weight > 0 and Store.itemExists(entry.item) then
-            pool[#pool + 1] = entry
-            total = total + entry.weight
-        end
-    end
-    local pick = math.random() * total
-    for i = 1, #pool do
-        pick = pick - pool[i].weight
-        if pick <= 0 or i == #pool then
-            return { name = pool[i].item, count = math.random(pool[i].min, pool[i].max), tier = tier }
-        end
-    end
-end
-
----What waits in a grave the Vinewood Zombie gave away: always something rare, sometimes a relic as well.
-function Loot.prize()
-    local items = {}
-    if math.random() * 100 < Store.settings.lootRules.tipRelic then items[1] = pickTier('legendary') end
-    items[#items + 1] = pickTier('rare')
-    if #items == 0 then items[1] = pickTier('legendary') or pickTier('uncommon') or pickTier('common') end
-    return items
-end
-
 ---Gives the items, dropping whatever does not fit at the player's feet.
 ---@return boolean dropped
 function Loot.give(src, items)

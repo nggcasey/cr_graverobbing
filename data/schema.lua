@@ -29,6 +29,8 @@ return {
             { key = 'selfieReward', type = 'int', min = 0, max = 100, default = 55, unit = '%', label = 'Selfie pays off', help = 'The dead text the robber and send money to their bank. Otherwise it causes trouble: the dead rise, police are told, or something follows.', group = 'The body' },
             { key = 'selfieMin', type = 'int', min = 1, max = 100000, default = 150, unit = '$', label = 'Least sent for a selfie', group = 'The body' },
             { key = 'selfieMax', type = 'int', min = 1, max = 100000, default = 600, unit = '$', label = 'Most sent for a selfie', group = 'The body' },
+            { key = 'walletMin', type = 'int', min = 1, max = 1000000, default = 2000, unit = '$', label = 'Least cash in the wallet', help = 'What paying the Vinewood Zombie leads to: a wallet under the bench on the hill.', group = 'The Vinewood Zombie' },
+            { key = 'walletMax', type = 'int', min = 1, max = 1000000, default = 5000, unit = '$', label = 'Most cash in the wallet', group = 'The Vinewood Zombie' },
         },
     },
     {
@@ -115,7 +117,6 @@ return {
             { key = 'rollsMin', type = 'int', min = 1, max = 10, default = 1, label = 'Fewest finds per search' },
             { key = 'rollsMax', type = 'int', min = 1, max = 10, default = 2, label = 'Most finds per search' },
             { key = 'greedBonus', type = 'int', min = 0, max = 500, default = 60, unit = '%', label = 'Greed bonus', help = 'Extra weight for rare and legendary items on every search after the first.' },
-            { key = 'tipRelic', type = 'int', min = 0, max = 100, default = 35, unit = '%', label = 'Vinewood Zombie\'s tip holds a relic', help = 'Paying him reveals a grave that always holds something rare. This is the chance of a legendary item as well.' },
         },
     },
 }

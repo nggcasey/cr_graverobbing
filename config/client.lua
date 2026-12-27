@@ -20,6 +20,7 @@ return {
 
     props = {
         phone = { 'prop_npc_phone_02', 'prop_npc_phone' },
+        wallet = { 'prop_ld_wallet_01', 'prop_ld_wallet_02', 'prop_ld_wallet_pickup' },
         shovel = { 'prop_tool_shovel', 'prop_ld_shovel' },
         shovelDirt = { 'prop_ld_shovel_dirt' },
         crowbar = { 'w_me_crowbar', 'prop_ing_crowbar' },
