@@ -1,5 +1,6 @@
 local config = require 'config.server'
 local Store = require 'server.store'
+local Language = require 'server.language'
 
 local Police = {}
 
@@ -21,8 +22,8 @@ local function builtin(data)
     local _, officers = Police.onDuty()
     for i = 1, #officers do
         TriggerClientEvent('cr_graverobbing:client:policeAlert', officers[i], {
-            coords = data.coords, title = data.title, message = data.message,
-            radius = data.radius, seconds = data.seconds,
+            coords = data.coords, radius = data.radius, seconds = data.seconds,
+            title = Language.text(officers[i], 'police_title'), message = Language.text(officers[i], 'police_' .. data.reason),
         })
     end
 end

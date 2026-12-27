@@ -6,6 +6,7 @@ local Store = require 'server.store'
 local Security = require 'server.security'
 local Mind = require 'server.mind'
 local Nearby = require 'server.nearby'
+local Language = require 'server.language'
 
 local Wallet = {}
 
@@ -146,7 +147,7 @@ lib.addCommand('gravechapel', { help = 'Stand at the chapel door, facing it, to 
     local here = GetEntityCoords(ped)
     Store.saveChapel({ x = here.x, y = here.y, z = here.z - 1.0, heading = GetEntityHeading(ped) })
     Security.log(src, 'cr_graverobbing:admin', ('chapel door at %.1f %.1f'):format(here.x, here.y))
-    exports.qbx_core:Notify(src, locale('chapel_saved'), 'success')
+    exports.qbx_core:Notify(src, Language.text(src, 'chapel_saved'), 'success')
     for _, id in ipairs(GetPlayers()) do
         id = tonumber(id)
         local tip = Wallet.tip(id)

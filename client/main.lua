@@ -854,16 +854,19 @@ local function rebuildZones()
     end
 end
 
-exports.ox_target:addModel(assets.gravestones, { {
-    name = 'cr_graverobbing', icon = 'fa-solid fa-person-digging', label = locale('target'), distance = 2.6,
-    canInteract = function(_, _, coords)
-        return mayDig() and hasShovel() and Detect.cemeteryAt(coords) ~= nil and Detect.savedNear(coords, 1.4) == nil
-    end,
-    onSelect = function(data)
-        local grave = Detect.fromEntity(data.entity, data.coords)
-        if grave then begin({ coords = grave }) end
-    end,
-} })
+local function targetStones()
+    exports.ox_target:addModel(assets.gravestones, { {
+        name = 'cr_graverobbing', icon = 'fa-solid fa-person-digging', label = locale('target'), distance = 2.6,
+        canInteract = function(_, _, coords)
+            return mayDig() and hasShovel() and Detect.cemeteryAt(coords) ~= nil and Detect.savedNear(coords, 1.4) == nil
+        end,
+        onSelect = function(data)
+            local grave = Detect.fromEntity(data.entity, data.coords)
+            if grave then begin({ coords = grave }) end
+        end,
+    } })
+end
+targetStones()
 
 --------------------------------------------------------------------------------
 -- Sync
@@ -879,7 +882,7 @@ end
 RegisterNetEvent('cr_graverobbing:client:config', applyConfig)
 
 local function sync()
-    local data = lib.callback.await('cr_graverobbing:sync', false)
+    local data = lib.callback.await('cr_graverobbing:sync', false, lib.getLocaleKey())
     if data and data.config then
         applyConfig(data.config)
         Scene.load(data.scenes)
@@ -887,6 +890,15 @@ local function sync()
         Insight.set(data.tip)
     end
 end
+
+---The player picked another language with /ox_lib. ox_lib has already swapped the text; labels that were handed out need doing again.
+AddEventHandler('ox_lib:setLocale', function(key)
+    TriggerServerEvent('cr_graverobbing:server:language', key)
+    targetStones()
+    if State.config then rebuildZones() end
+    if State.session then State.session.targeted = nil end
+    Insight.relabel()
+end)
 
 RegisterNetEvent('QBCore:Client:OnPlayerLoaded', sync)
 RegisterNetEvent('QBCore:Client:OnPlayerUnload', function()

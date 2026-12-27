@@ -78,7 +78,7 @@ Remove the old folder, change `ensure graverobbing` to `ensure cr_graverobbing`,
 
 ### The Vinewood Zombie
 
-Now and then what climbs out is only the Vinewood Zombie, who offers to listen to the robber's problems for $20 in cash. He speaks in his own recorded lines from the game, without subtitles.
+Now and then what climbs out is only the Vinewood Zombie, who offers to listen to the robber's problems for $20 in cash. He speaks in his own recorded lines from the game, with subtitles.
 
 - **Paying** starts the sidequest below.
 - **Refusing** gets the robber insulted, and a hint that they missed out.
@@ -89,12 +89,12 @@ Now and then what climbs out is only the Vinewood Zombie, who offers to listen t
 
 1. Paying brings a vision of the memorial bench on the hill above the cemetery, and a marker.
 2. A wallet lies under the bench. It holds no money, only who Chris Edwards was. Only the player who paid can see it or take it.
-3. Knocking at the chapel returns it. The reverend comes out, speaking only in recorded lines, and gives a cash reward and a Chris Edwards card.
+3. Knocking at the chapel returns it. The reverend comes out, speaks in recorded lines from the game, and gives a cash reward and a Chris Edwards card.
 4. Once he is back inside, light comes down on the player and cures everything: health, wounds, bleeding, hunger, thirst, stress, drug effects, hauntings and hallucinations.
 
 Using the card shows a picture, and turning it over tells his story. To use a photo, save one you have the right to use as `web/card/chris.jpg` (or `.png`). Without one the card shows a drawing of his bench.
 
-Chris Edwards was a real Rockstar Leeds artist and the bench is his real memorial, so keep the text in `locales/en.json` true and kind.
+Chris Edwards was a real Rockstar Leeds artist and the bench is his real memorial, so keep the text about him in `locales/` true and kind, in every language.
 
 ### Who sees what
 
@@ -122,9 +122,21 @@ Members of `group.admin` can use both commands. Changes apply straight away and 
 | Scares | Chance and weight of each scare, zombie and ghost strength, crucifix wear, whether they can kill, and buttons to try each one on yourself. Players nearby also see the Vinewood Zombie when you try him |
 | Hallucinations | How quickly players fall ill, how often episodes come, pill strength, and check or cure one player |
 | Cemeteries | Add, resize, open or close cemeteries, and mark or place graves |
-| Immersion | Volume, voice lines, music, epitaphs, cinematic camera, lightning |
+| Immersion | Volume, voice lines, subtitles, music, epitaphs, cinematic camera, lightning |
 
 **Custom maps:** stand in the cemetery, add it on the Cemeteries page, then choose *Place and mark graves*. You can mark headstones that already exist or place new ones. *Saved graves only* limits a cemetery to the graves you marked.
+
+## Languages
+
+Prompts, messages and the card come in English (`en`), German (`de`), Spanish (`es`), French (`fr`), Italian (`it`) and Brazilian Portuguese (`pt-br`). The translations were written by Claude, so corrections from native speakers are very welcome.
+
+- **Let each player choose:** set `setr ox:userLocales 1` where ox_lib is configured and restart the server. Players then type `/ox_lib` and pick a language. It applies straight away, and to every resource that uses ox_lib's text.
+- **Set one for everybody:** `setr ox:locale "de"`. Players who have not chosen get this one.
+- **Add a language:** copy `locales/en.json` to a name ox_lib knows, such as `nl.json`, and translate the text on the right. Leave codes such as `~INPUT_PICKUP~`, `~r~` and `%d` as they are. Anything missing shows in English.
+
+**Subtitles** for the Vinewood Zombie and the reverend show to anyone within 25 m. The words come from the player's own game, so they are Rockstar's translations and follow the language GTA is set to, not the one picked in `/ox_lib`. To use your own words for a line, add a key such as `voice_PBZB_AAAA1` to a locale file. The names are in `client/lines.lua`. Short everyday lines, such as greetings and insults, have no text in the game, so they are described in brackets instead.
+
+The admin panel, headstone inscriptions and item names are in English only. Alerts sent through a dispatch resource use the server's language.
 
 ## Dread and hallucinations
 
@@ -154,7 +166,7 @@ Some things stay on the client and cannot be enforced: a cheater can time every 
 - "Only at night" is enforced by the server when `GlobalState.currentTime` exists (Renewed-Weathersync sets it). Otherwise only the player's own clock is checked.
 - The newest zombies and ghosts need game build 3258 or later. Older builds use base-game stand-ins.
 - If your anticheat blocks local peds, allow this resource, or the zombies, bodies and the reverend will not appear.
-- Your own hooks go in `config/server.lua`: `customDispatch` and `onLooted`. All text is in `locales/en.json`.
+- Your own hooks go in `config/server.lua`: `customDispatch` and `onLooted`. All text players see is in `locales/`.
 
 ## Problems and suggestions
 

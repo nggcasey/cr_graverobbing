@@ -105,6 +105,7 @@ return {
         id = 'immersion', label = 'Immersion', fields = {
             { key = 'volume', type = 'int', min = 0, max = 100, default = 65, unit = '%', label = 'Sound effect volume' },
             { key = 'voices', type = 'bool', default = true, label = 'Character voice lines', help = 'Your character swears and panics using Rockstar voice recordings.' },
+            { key = 'subtitles', type = 'bool', default = true, label = 'Subtitles for the Vinewood Zombie and the reverend', help = 'Shown to everyone close enough to follow the conversation, in the language of their own game.' },
             { key = 'music', type = 'bool', default = true, label = 'Rockstar chase music', help = 'Plays the Halloween score during zombie and ghost chases.' },
             { key = 'epitaphs', type = 'bool', default = true, label = 'Headstone inscriptions' },
             { key = 'cinematic', type = 'bool', default = true, label = 'Cinematic camera on opening' },

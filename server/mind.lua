@@ -5,6 +5,7 @@
     which is saved per character. High torment risks hallucinations, and those last until they are treated.
 ]]
 local Store = require 'server.store'
+local Language = require 'server.language'
 
 local Mind = {}
 
@@ -119,7 +120,7 @@ exports('usePills', function(event, _, inventory)
     if event == 'usingItem' then
         local mind = Store.ready and Mind.read(src)
         if not mind or (not mind.afflicted and mind.torment < 1) then
-            exports.qbx_core:Notify(src, locale('pills_unneeded'), 'inform')
+            exports.qbx_core:Notify(src, Language.text(src, 'pills_unneeded'), 'inform')
             return false -- keeps the pill
         end
     elseif event == 'usedItem' then

@@ -1,6 +1,7 @@
 -- Everything seen and heard: assets, sounds, particles, screen effects, on-screen meters and voice lines.
 local assets = require 'config.client'
 local State = require 'client.state'
+local Lines = require 'client.lines'
 
 local FX = {}
 
@@ -229,8 +230,9 @@ end
 
 ---Waits for a ped to start speaking, then to finish.
 ---@param stop? fun(): boolean gives up as soon as this is true
+---@param during? fun() runs every frame of the speech
 ---@return boolean heard
-local function listen(ped, talking, stop)
+local function listen(ped, talking, stop, during)
     local limit = GetGameTimer() + 1200
     while not talking() do
         if stop and stop() then return true end
@@ -240,9 +242,27 @@ local function listen(ped, talking, stop)
     limit = GetGameTimer() + 15000
     while DoesEntityExist(ped) and talking() and GetGameTimer() < limit do
         if stop and stop() then break end
+        if during then during() end
         Wait(0)
     end
     return true
+end
+
+local SUBTITLE_RANGE = 25.0
+
+---Shows what a recording says for as long as it is heard.
+---@return fun() during, fun() done
+local function captions(ped, voice, line)
+    if not (State.config and State.config.immersion.subtitles) then return function() end, function() end end
+    Lines.prepare(voice)
+    local mine
+    return function()
+        if mine or #(GetEntityCoords(cache.ped) - GetEntityCoords(ped)) > SUBTITLE_RANGE then return end
+        local text = Lines.text(line) -- may still be on its way
+        if text then mine = FX.subtitle(text, 15000) end
+    end, function()
+        if mine then FX.clearSubtitle(mine) end
+    end
 end
 
 ---Plays one of the game's own recordings and waits for it to end.
@@ -253,20 +273,25 @@ end
 ---@return boolean heard
 function FX.recorded(ped, voice, line, stop)
     local scripted = line:match('^(%u%u%u%u%u?)_%u%u%u%u%d?$')
+    local during, done = captions(ped, voice, line)
     StopCurrentPlayingSpeech(ped)
     Wait(50)
     PlayPedAmbientSpeechWithVoiceNative(ped, line, scripted or voice, 'SPEECH_PARAMS_FORCE_SHOUTED', false)
-    if listen(ped, function() return yes(IsAnySpeechPlaying(ped)) end, stop) then return true end
+    if listen(ped, function() return yes(IsAnySpeechPlaying(ped)) end, stop, during) then
+        done()
+        return true
+    end
 
-    -- the way the game itself plays the monologues, with its subtitles switched off
+    -- the way the game itself plays the monologues, with its subtitles switched off because we show our own
     if scripted and DoesEntityExist(ped) and not yes(IsScriptedConversationOngoing()) then
         StopCurrentPlayingSpeech(ped)
         CreateNewScriptedConversation()
         AddPedToConversation(3, ped, voice)
         AddLineToConversation(3, line, line, 9, 1, false, false, false, false, 0, false, false, false)
         StartScriptConversation(false, false, false, false)
-        local heard = listen(ped, function() return yes(IsScriptedConversationOngoing()) end, stop)
+        local heard = listen(ped, function() return yes(IsScriptedConversationOngoing()) end, stop, during)
         StopScriptedConversation(false)
+        done()
         if heard then return true end
     end
     lib.print.warn(('the %s line %s did not play'):format(voice, line))
@@ -389,10 +414,19 @@ local function entry(key, value)
     end
 end
 
+local printed = 0
+---@return number id for FX.clearSubtitle
 function FX.subtitle(text, ms)
     entry('GRAVEROB_SUBTITLE', text)
     BeginTextCommandPrint('GRAVEROB_SUBTITLE')
     EndTextCommandPrint(ms or 4000, true)
+    printed = printed + 1
+    return printed
+end
+
+---Takes a subtitle away early, unless another one has replaced it.
+function FX.clearSubtitle(id)
+    if printed == id then ClearPrints() end
 end
 
 ---Rockstar-style help box in the top left. Call every frame while it should show.

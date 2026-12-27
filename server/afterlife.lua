@@ -1,5 +1,6 @@
 -- Money and a text message from someone who should not have a phone.
 local Security = require 'server.security'
+local Language = require 'server.language'
 
 local Afterlife = {}
 
@@ -24,7 +25,7 @@ function Afterlife.pay(cid, amount)
         if not player then return end
 
         local src = player.PlayerData.source
-        local message = locale('dead_text_' .. math.random(MESSAGES), amount)
+        local message = Language.text(src, 'dead_text_' .. math.random(MESSAGES), amount)
         Security.log(src, 'cr_graverobbing:loot', ('selfie: $%d'):format(amount))
         TriggerClientEvent('cr_graverobbing:client:deadText', src, message, text(player, message))
     end)

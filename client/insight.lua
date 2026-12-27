@@ -94,7 +94,7 @@ local function voiced(ped, line)
     FX.recorded(ped, VOICE, line, halt)
 end
 
----He talks with his hands, and only in recordings: there is no text for him.
+---He talks with his hands, and only in recordings.
 local function say(ped, line)
     if halt() then return end
     FX.gesture(ped)
@@ -197,6 +197,8 @@ local function knock(tip)
     lib.callback.await('cr_graverobbing:blessing', false) -- client/blessing.lua plays it
 end
 
+local current ---@type table? the tip being followed
+
 local function free() return not State.busy and not State.threat and not State.talking end
 
 local function chapelZone(tip)
@@ -242,7 +244,7 @@ end
 
 ---@param tip? { stage: 1|2, x: number, y: number, z: number, heading: number } nil forgets it
 function Insight.set(tip)
-    run = run + 1
+    run, current = run + 1, tip
     if blip then RemoveBlip(blip) end
     blip = nil
     putAway()
@@ -262,6 +264,11 @@ function Insight.set(tip)
     end
     local id = run
     CreateThread(function() watch(tip, id) end)
+end
+
+---Writes the marker and the options again, after the player picked another language.
+function Insight.relabel()
+    if current and not State.talking and not State.busy then Insight.set(current) end
 end
 
 ---Shows the bench through somebody else's eyes for a few seconds. The hill is too far away to be loaded,

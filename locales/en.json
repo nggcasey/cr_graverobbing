@@ -140,5 +140,13 @@
   "place_mode": "HEADSTONE",
   "place_where": "CEMETERY",
   "place_outside": "OUTSIDE",
-  "place_saved": "SAVED"
+  "place_saved": "SAVED",
+  "voice_GENERIC_HI": "~c~(He says hello.)",
+  "voice_GENERIC_HOWS_IT_GOING": "~c~(He asks how it's going.)",
+  "voice_GENERIC_WHATEVER": "~c~(He couldn't care less.)",
+  "voice_GENERIC_INTERRUPT_ANNOYED": "~c~(He is losing his patience.)",
+  "voice_GENERIC_INTERRUPT_HIGH": "~c~(He has heard enough.)",
+  "voice_GENERIC_INSULT_MED": "~c~(He mutters an insult.)",
+  "voice_GENERIC_INSULT_HIGH": "~c~(He shouts an insult.)",
+  "voice_GENERIC_FRIGHTENED_HIGH": "~c~(He screams.)"
 }
