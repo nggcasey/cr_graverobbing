@@ -5,7 +5,6 @@
 ]]
 local assets = require 'config.client'
 local FX = require 'client.fx'
-local State = require 'client.state'
 
 local Scene = { list = {} }
 

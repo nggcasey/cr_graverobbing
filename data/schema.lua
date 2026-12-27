@@ -61,7 +61,7 @@ return {
     },
     {
         id = 'scares', label = 'Scares', fields = {
-            { key = 'enabled', type = 'bool', default = true, label = 'Hauntings enabled', help = 'Everything here is only seen and heard by the robber.' },
+            { key = 'enabled', type = 'bool', default = true, label = 'Hauntings enabled', help = 'Only the robber sees and hears these, except the Vinewood Zombie, who is there for everyone nearby.' },
             { key = 'digChance', type = 'int', min = 0, max = 100, default = 14, unit = '%', label = 'Small scare per scoop', help = 'Whispers, knocking, a figure among the stones.' },
             { key = 'openChance', type = 'int', min = 0, max = 100, default = 38, unit = '%', label = 'Big scare on opening', help = 'Zombies, ghosts, jump scares.' },
             { key = 'searchChance', type = 'int', min = 0, max = 100, default = 16, unit = '%', label = 'Big scare per search' },

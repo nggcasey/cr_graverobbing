@@ -25,7 +25,7 @@ local function loop(id)
             if not ok then lib.print.error(('hallucination failed: %s'):format(err)) end
             if count == 1 or count % 2 == 0 then
                 Wait(9000)
-                if run == id and not State.threat then 
+                if run == id and not State.threat then
                     local carrying = (exports.ox_inventory:GetItemCount('antipsychotics') or 0) > 0
                     FX.subtitle(locale(carrying and 'mind_hint_carried' or 'mind_hint_' .. math.random(3)), 7000)
                 end

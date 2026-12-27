@@ -1,6 +1,6 @@
 # Grave robbing for Qbox
 
-Dig up graves at night, break the coffin open and decide how greedy to be. The dead object to all of it, and only the robber sees them.
+Dig up graves at night, break the coffin open and decide how greedy to be. The dead object to all of it. Most of what they do is only in the robber's head, but anyone nearby can see the open grave, the body and a few of the visitors.
 
 ## Requirements
 
@@ -14,11 +14,15 @@ Dig up graves at night, break the coffin open and decide how greedy to be. The d
 
 OneSync must be on, and the server artifact must be 7290 or newer.
 
-Optional: ps-dispatch, cd_dispatch or qs-dispatch for police alerts (a built-in alert is used otherwise), and Renewed-Weathersync so the server can enforce the night-only rule.
+Optional:
+
+- ps-dispatch, cd_dispatch or qs-dispatch for police alerts. A built-in alert is used otherwise.
+- Renewed-Weathersync, so the server can enforce the night-only rule.
+- npwd, for texts from the dead. They show on screen otherwise.
 
 ## Install
 
-1. Put the folder in your resources and keep the name `cr_graverobbing`. The shovel and the pills point to it by name.
+1. Put the folder in your resources and keep the name `cr_graverobbing`. The shovel, pills, crucifix and card point to it by name.
 2. Add the items: paste everything in `install/items.lua` inside the table in `ox_inventory/data/items.lua`.
 3. Add the icons: copy every file in `install/images/` to `ox_inventory/web/images/`.
 4. In `server.cfg`, add this after the resources listed above:
@@ -26,7 +30,8 @@ Optional: ps-dispatch, cd_dispatch or qs-dispatch for police alerts (a built-in 
    ensure cr_graverobbing
    ```
 5. Restart the whole server. ox_inventory only reads new items when it starts.
-6. Give players a way to get the items below. Nothing sells them until you do.
+6. Give players a way to get the shovel and the pills. Nothing sells them until you do.
+7. In game, stand at the chapel door, facing it, and use `/gravechapel`. This sets where the Vinewood Zombie's sidequest ends. Until then it ends on open ground near the chapel.
 
 There is no SQL file to run. The tables `graverobbing_store` and `graverobbing_minds` are created on first start.
 
@@ -44,9 +49,11 @@ There is no SQL file to run. The tables `graverobbing_store` and `graverobbing_m
 
 To sell an item in an ox_inventory shop, add a line such as `{ name = 'antipsychotics', price = 50 }` to that shop's `inventory` in `ox_inventory/data/shops.lua`.
 
-### Upgrading to 1.3.0
+### Upgrading from an older version
 
-Copy the new `silver_crucifix` entry from `install/items.lua` over the old one in `ox_inventory/data/items.lua`, then restart the whole server.
+1. Compare `install/items.lua` with your `ox_inventory/data/items.lua` and copy over what is new or different: `silver_crucifix` changed in 1.3.0, and `chris_edwards_card` was added in 1.7.0.
+2. Copy any new icons from `install/images/` to `ox_inventory/web/images/`.
+3. Restart the whole server. If no items changed, `refresh` and then `ensure cr_graverobbing` is enough.
 
 ### Upgrading from `graverobbing`
 
@@ -61,21 +68,52 @@ Remove the old folder, change `ensure graverobbing` to `ensure cr_graverobbing`,
 - **Searching:** hold E. After each search you can walk away or go deeper. Going deeper means better loot, more dread and more chance of a witness.
 - If something attacks, you are free to fight or run. Come back to the grave afterwards and carry on.
 - **Zombies** run from a silver crucifix. Use it from the inventory and face them until they fall apart. Players are only given hints about this, and the hints stop once they have done it.
-- Now and then what climbs out is only the Vinewood Zombie, who offers to listen to your problems for $20 in cash. He answers with his own recorded lines from the game, without subtitles. Paying him starts a small sidequest: a vision of the memorial bench on the hill above the cemetery, and a wallet underneath it. The wallet holds no money, only who Chris Edwards was. He was a real Rockstar Leeds artist and the bench is his real memorial, so keep the text in `locales/en.json` true and kind. Knocking at the chapel and returning it earns cash. The reverend speaks only in recorded lines, without text. Once he is back inside, light comes down on the player and cures everything: health, wounds, bleeding, hunger, thirst, stress, drug effects, hauntings and hallucinations. Everyone nearby sees the light. They also get a Chris Edwards card to keep: using it shows a picture, and turning it over tells his story. To use a photo, save one you have the right to use as `web/card/chris.jpg` (or `.png`); without it the card shows a drawing of his bench. **Set the door once:** stand at it, facing it, and use `/gravechapel`. Refusing gets them insulted, and a hint that they missed out. Without $20 in cash they can apologise instead of paying, which he takes kindly, or still refuse. He can't be hurt: if they attack him, walk off or ignore him he runs away. Everyone within 60 m sees and hears him, and the reverend too, but only the player he came for can deal with him. Anyone else who attacks him gets a jump scare and ten seconds of convulsions on the floor. The wallet is only there for the player who paid.
-- Ghosts cannot be shot. Hold a flashlight beam on them, or outrun them.
+- **Ghosts** cannot be shot. Hold a flashlight beam on them, or outrun them.
 
-## Admin panel: `/graveadmin`
+### The Vinewood Zombie
 
-Members of `group.admin` can use it. Changes apply straight away and are stored in the database.
+Now and then what climbs out is only the Vinewood Zombie, who offers to listen to the robber's problems for $20 in cash. He speaks in his own recorded lines from the game, without subtitles.
+
+- **Paying** starts the sidequest below.
+- **Refusing** gets the robber insulted, and a hint that they missed out.
+- **Without $20 in cash** they can apologise instead, which he takes kindly, or still refuse.
+- **He can't be hurt.** If the robber attacks him, walks off or ignores him, he runs away. Anyone else who attacks him gets a jump scare and ten seconds of convulsions on the floor.
+
+### The wallet
+
+1. Paying brings a vision of the memorial bench on the hill above the cemetery, and a marker.
+2. A wallet lies under the bench. It holds no money, only who Chris Edwards was. Only the player who paid can see it or take it.
+3. Knocking at the chapel returns it. The reverend comes out, speaking only in recorded lines, and gives a cash reward and a Chris Edwards card.
+4. Once he is back inside, light comes down on the player and cures everything: health, wounds, bleeding, hunger, thirst, stress, drug effects, hauntings and hallucinations.
+
+Using the card shows a picture, and turning it over tells his story. To use a photo, save one you have the right to use as `web/card/chris.jpg` (or `.png`). Without one the card shows a drawing of his bench.
+
+Chris Edwards was a real Rockstar Leeds artist and the bench is his real memorial, so keep the text in `locales/en.json` true and kind.
+
+### Who sees what
+
+| Everyone nearby | Only the robber |
+|---|---|
+| The grave, coffin, body, tools and lantern, within 100 m | Zombies, ghosts, jump scares and whispers |
+| The Vinewood Zombie and the reverend, with their voices, within 60 m | Hallucinations and whatever follows them home |
+| The light of the blessing | The vision, the wallet and the markers |
+
+## Admin
+
+`/gravechapel` sets the chapel door, as described under Install.
+
+### Admin panel: `/graveadmin`
+
+Members of `group.admin` can use both commands. Changes apply straight away and are stored in the database.
 
 | Page | What you can change |
 |---|---|
 | Overview | Who is robbing right now, cooldowns |
-| General | Tools, night hours, difficulty, cooldowns, hourly limit, shovel wear |
+| General | Tools, night hours, digging and searching times, cooldowns, hourly limit, shovel wear, the odds and payouts for disturbing the body, the reverend's reward |
 | Difficulty | Skill test: timing window, marker speed, hits per scoop and miss penalty, with Easy to Brutal presets |
 | Loot | Items, amounts, weights with live odds, tiers, greed bonus |
 | Police | Minimum police, chance per step, delay, location blur, dispatch system |
-| Scares | Chance and weight of each scare, zombie and ghost strength, whether they can kill, and buttons to try each one on yourself |
+| Scares | Chance and weight of each scare, zombie and ghost strength, crucifix wear, whether they can kill, and buttons to try each one on yourself. Players nearby also see the Vinewood Zombie when you try him |
 | Hallucinations | How quickly players fall ill, how often episodes come, pill strength, and check or cure one player |
 | Cemeteries | Add, resize, open or close cemeteries, and mark or place graves |
 | Immersion | Volume, voice lines, music, epitaphs, cinematic camera, lightning |
@@ -84,7 +122,7 @@ Members of `group.admin` can use it. Changes apply straight away and are stored 
 
 ## Dread and hallucinations
 
-- **Dread** is per grave and runs from 0 to 100: 9 for each bad scoop, 12 for opening the coffin, 22 for each search. It raises the chance of scares and is gone when you leave.
+- **Dread** is per grave and runs from 0 to 100: 9 for each bad scoop, 12 for opening the coffin, 22 for each search, and more for disturbing the body. It raises the chance of scares and is gone when you leave.
 - **Torment** is what stays behind. A share of each grave's dread is saved to the character and slowly fades. Past a threshold, every grave risks hallucinations.
 - Hallucinations follow the character everywhere, through relogs and restarts, until they use `antipsychotics`. Only they can see them.
 - Everything is under Hallucinations in the admin panel, including a way to check or cure one player.
@@ -100,7 +138,7 @@ Members of `group.admin` can use it. Changes apply straight away and are stored 
 - Every admin request checks the permission again on the server. Values are clamped, and items must exist in ox_inventory.
 - All requests are rate limited. Suspicious ones are written to the console and `lib.logger`. Set `strikesToKick` in `config/server.lua` to kick repeat offenders.
 - No networked entities are created, so strict entity lockdown can stay on.
-- Graves, bodies, tools and lanterns are sent only to players within 100 m, and the Vinewood Zombie and the reverend only to players within 60 m. Everybody else is sent nothing about them, and nothing runs for them.
+- Graves, bodies, tools and lanterns are sent only to players within 100 m, and the Vinewood Zombie and the reverend only to players within 60 m. Everybody else is sent nothing about them.
 
 Some things stay on the client and cannot be enforced: a cheater can time every scoop perfectly or ignore the scares. Neither gives extra loot beyond the normal limits.
 
@@ -109,5 +147,5 @@ Some things stay on the client and cannot be enforced: a cheater can time every 
 - Only the Hill Valley cemetery in Pacific Bluffs is set up at first.
 - "Only at night" is enforced by the server when `GlobalState.currentTime` exists (Renewed-Weathersync sets it). Otherwise only the player's own clock is checked.
 - The newest zombies and ghosts need game build 3258 or later. Older builds use base-game stand-ins.
-- If your anticheat blocks local peds, allow this resource, or the zombies will not appear.
+- If your anticheat blocks local peds, allow this resource, or the zombies, bodies and the reverend will not appear.
 - Your own hooks go in `config/server.lua`: `customDispatch` and `onLooted`. All text is in `locales/en.json`.
