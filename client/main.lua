@@ -59,26 +59,45 @@ local function busy(on)
     LocalPlayer.state:set('invBusy', on, false)
 end
 
----Beside the coffin, facing it. The dirt goes on the far side.
+---Beside the coffin. The dirt goes on the far side.
 local function workSpot()
     local session = State.session
     local _, right = Scene.basis(session.heading)
     local x, y = session.x + right.x * 1.12, session.y + right.y * 1.12
-    return vec3(x, y, FX.land(x, y, session.z)), GetHeadingFromVector_2d(-right.x, -right.y)
+    return vec3(x, y, FX.land(x, y, session.z))
 end
 
-local function takePosition()
-    local spot, heading = workSpot()
+---Walks to a spot and does not return until the player really faces `target` from wherever they ended up.
+---@return number distance how far from the spot they stopped
+local function walkTo(x, y, z, target)
     local ped = cache.ped
-    TaskGoStraightToCoord(ped, spot.x, spot.y, spot.z, 1.0, 3500, heading, 0.05)
+    local function wanted()
+        local here = GetEntityCoords(ped)
+        return GetHeadingFromVector_2d(target.x - here.x, target.y - here.y)
+    end
+    local function off() return math.abs((wanted() - GetEntityHeading(ped) + 180.0) % 360.0 - 180.0) end
+
+    TaskGoStraightToCoord(ped, x, y, z, 1.0, 3500, wanted(), 0.05)
     local stop = GetGameTimer() + 3500
-    while GetGameTimer() < stop and #(GetEntityCoords(ped).xy - spot.xy) > 0.25 do
+    while GetGameTimer() < stop and #(GetEntityCoords(ped).xy - vec2(x, y)) > 0.25 do
         lockControls()
         Wait(0)
     end
-    TaskAchieveHeading(ped, heading, 700)
-    Wait(550)
-    return #(GetEntityCoords(ped).xy - spot.xy) < 2.5
+
+    -- controls stay locked while turning, or a held movement key cancels it
+    TaskAchieveHeading(ped, wanted(), 1200)
+    stop = GetGameTimer() + 1200
+    while GetGameTimer() < stop and off() > 4.0 do
+        lockControls()
+        Wait(0)
+    end
+    if off() > 4.0 then SetEntityHeading(ped, wanted()) end
+    return #(GetEntityCoords(ped).xy - vec2(x, y))
+end
+
+local function takePosition()
+    local session, spot = State.session, workSpot()
+    return walkTo(spot.x, spot.y, spot.z, session) < 2.5
 end
 
 local function setTool(inHand)
@@ -90,8 +109,9 @@ local function endSession(reason)
     State.session = nil
     busy(false)
     FX.dread(0)
-    if session and session.targeted then
-        exports.ox_target:removeLocalEntity(session.targeted, { 'cr_graverobbing_frisk', 'cr_graverobbing_selfie' })
+    if session and session.bodyZone then
+        exports.ox_target:removeZone(session.bodyZone, true)
+        session.bodyZone = nil
     end
     if reason then notify(reason) end
     if session and DoesEntityExist(cache.ped) and not incapacitated() then ClearPedTasks(cache.ped) end
@@ -560,19 +580,8 @@ end
 local function approachBody()
     local body, at = Scene.body(State.session.scene)
     if not body then return end
-    local ped = cache.ped
     local _, right = Scene.basis(State.session.heading)
-    local x, y = at.x - right.x * 0.7, at.y - right.y * 0.7
-    local heading = GetHeadingFromVector_2d(right.x, right.y)
-    TaskGoStraightToCoord(ped, x, y, at.z, 1.0, 3000, heading, 0.05)
-    local stop = GetGameTimer() + 3000
-    while GetGameTimer() < stop and #(GetEntityCoords(ped).xy - vec2(x, y)) > 0.25 do
-        lockControls()
-        Wait(0)
-    end
-    TaskAchieveHeading(ped, heading, 600)
-    Wait(450)
-    return #(GetEntityCoords(ped).xy - vec2(x, y)) < 2.0
+    return walkTo(at.x - right.x * 0.7, at.y - right.y * 0.7, at.z, at) < 2.0
 end
 
 local function friskBody()
@@ -675,28 +684,30 @@ local function runStep()
 end
 
 ---Third-eye options on the body. Added again if the body is rebuilt after the player wandered off.
+---A zone, not the ped itself: the body has no collision, so the third eye looks straight through it.
 local function watchBody(session)
-    local body = Scene.body(session.scene)
+    local body, at = Scene.body(session.scene)
     if body == session.targeted then return end
-    if session.targeted then
-        exports.ox_target:removeLocalEntity(session.targeted, { 'cr_graverobbing_frisk', 'cr_graverobbing_selfie' })
+    if session.bodyZone then
+        exports.ox_target:removeZone(session.bodyZone, true)
+        session.bodyZone = nil
     end
     session.targeted = body
     if not body then return end
 
     local function free() return State.session == session and not State.busy and not State.threat end
-    exports.ox_target:addLocalEntity(body, {
+    session.bodyZone = exports.ox_target:addSphereZone({ coords = vec3(at.x, at.y, at.z + 0.2), radius = 1.25, options = {
         {
-            name = 'cr_graverobbing_frisk', icon = 'fa-solid fa-hand', label = locale('frisk'), distance = 2.5,
+            name = 'cr_graverobbing_frisk', icon = 'fa-solid fa-hand', label = locale('frisk'), distance = 3.0,
             canInteract = function() return free() and not session.frisked end,
             onSelect = function() runAction(friskBody) end,
         },
         {
-            name = 'cr_graverobbing_selfie', icon = 'fa-solid fa-camera', label = locale('selfie'), distance = 2.5,
+            name = 'cr_graverobbing_selfie', icon = 'fa-solid fa-camera', label = locale('selfie'), distance = 3.0,
             canInteract = function() return free() and not session.selfied end,
             onSelect = function() runAction(selfie) end,
         },
-    })
+    } })
 end
 
 ---The prompt shown beside the coffin.
