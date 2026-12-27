@@ -78,7 +78,7 @@ Remove the old folder, change `ensure graverobbing` to `ensure cr_graverobbing`,
 
 ### The Vinewood Zombie
 
-Now and then what climbs out is only the Vinewood Zombie, who offers to listen to the robber's problems for $20 in cash. He speaks in his own recorded lines from the game, with subtitles.
+Now and then what climbs out is only the Vinewood Zombie, who offers to listen to the robber's problems for $20 in cash. He speaks in his own recorded lines from the game.
 
 - **Paying** starts the sidequest below.
 - **Refusing** gets the robber insulted, and a hint that they missed out.
@@ -134,7 +134,7 @@ Prompts, messages and the card come in English (`en`), German (`de`), Spanish (`
 - **Set one for everybody:** `setr ox:locale "de"`. Players who have not chosen get this one.
 - **Add a language:** copy `locales/en.json` to a name ox_lib knows, such as `nl.json`, and translate the text on the right. Leave codes such as `~INPUT_PICKUP~`, `~r~` and `%d` as they are. Anything missing shows in English.
 
-**Subtitles** for the Vinewood Zombie and the reverend show to anyone within 25 m. The words come from the player's own game, so they are Rockstar's translations and follow the language GTA is set to, not the one picked in `/ox_lib`. To use your own words for a line, add a key such as `voice_PBZB_AAAA1` to a locale file. The names are in `client/lines.lua`. Short everyday lines, such as greetings and insults, have no text in the game, so they are described in brackets instead.
+**Subtitles** for the Vinewood Zombie and the reverend are still to do, and are off by default. The lines need transcribing and translating first: [TODO.md](TODO.md) lists them, and help is welcome. An admin can already switch subtitles on under Immersion. Lines without a transcript then use the text in the player's own game, which follows the language GTA is set to and not the one picked in `/ox_lib`.
 
 The admin panel, headstone inscriptions and item names are in English only. Alerts sent through a dispatch resource use the server's language.
 
