@@ -29,7 +29,7 @@ return {
             { key = 'selfieReward', type = 'int', min = 0, max = 100, default = 55, unit = '%', label = 'Selfie pays off', help = 'The dead text the robber and send money to their bank. Otherwise it causes trouble: the dead rise, police are told, or something follows.', group = 'The body' },
             { key = 'selfieMin', type = 'int', min = 1, max = 100000, default = 150, unit = '$', label = 'Least sent for a selfie', group = 'The body' },
             { key = 'selfieMax', type = 'int', min = 1, max = 100000, default = 600, unit = '$', label = 'Most sent for a selfie', group = 'The body' },
-            { key = 'walletMin', type = 'int', min = 1, max = 1000000, default = 2000, unit = '$', label = 'Least the reverend gives', help = 'Reward for returning the wallet the Vinewood Zombie sends people to. It comes with a blessing: full health, food and drink, and half armour.', group = 'Returning the wallet' },
+            { key = 'walletMin', type = 'int', min = 1, max = 1000000, default = 2000, unit = '$', label = 'Least the reverend gives', help = 'Reward for returning the wallet the Vinewood Zombie sends people to. It comes with a blessing: full health, food and drink.', group = 'Returning the wallet' },
             { key = 'walletMax', type = 'int', min = 1, max = 1000000, default = 5000, unit = '$', label = 'Most the reverend gives', group = 'Returning the wallet' },
         },
     },

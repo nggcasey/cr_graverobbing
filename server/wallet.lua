@@ -91,10 +91,6 @@ function Wallet.give(src)
 
     exports.qbx_core:SetMetadata(src, 'hunger', 100)
     exports.qbx_core:SetMetadata(src, 'thirst', 100)
-    local ped = GetPlayerPed(src)
-    local armour = math.max(50, GetPedArmour(ped)) -- half, without taking any away
-    exports.qbx_core:SetMetadata(src, 'armor', armour)
-    SetPedArmour(ped, armour)
 
     Security.log(src, 'cr_graverobbing:loot', ('returned the wallet: $%d'):format(amount))
     return { amount = amount }
