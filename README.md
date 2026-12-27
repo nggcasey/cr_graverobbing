@@ -2,6 +2,12 @@
 
 Dig up graves at night, break the coffin open and decide how greedy to be. The dead object to all of it. Most of what they do is only in the robber's head, but anyone nearby can see the open grave, the body and a few of the visitors.
 
+> **Built with Claude.** This script was made with [Claude](https://claude.com/claude-code), Anthropic's AI. It comes as it is, without any warranty, so try it on a test server first.
+>
+> **Free for anyone.** Use it, change it, share it and build on it to your heart's content. See [Licence](#licence).
+>
+> **Something broken, or got an idea?** Please [open an issue](https://github.com/nggcasey/cr_graverobbing/issues). Bug reports, suggestions and questions are all welcome.
+
 ## Requirements
 
 | Resource | Used for |
@@ -149,3 +155,20 @@ Some things stay on the client and cannot be enforced: a cheater can time every 
 - The newest zombies and ghosts need game build 3258 or later. Older builds use base-game stand-ins.
 - If your anticheat blocks local peds, allow this resource, or the zombies, bodies and the reverend will not appear.
 - Your own hooks go in `config/server.lua`: `customDispatch` and `onLooted`. All text is in `locales/en.json`.
+
+## Problems and suggestions
+
+Please [open an issue](https://github.com/nggcasey/cr_graverobbing/issues/new), however small. For a bug, it helps to include:
+
+- What you did, what you expected and what happened instead
+- Any errors from the server console and the F8 console. Remove anything private first, such as licence keys and IP addresses
+- The script version from `fxmanifest.lua`, your game build and your server artifact
+- Your police dispatch, phone and weather scripts, if you use any
+
+Pull requests are welcome too.
+
+## Licence
+
+[MIT](LICENSE). Do what you like with it, including on paid or commercial servers. Just keep the licence file with any copies.
+
+This is a fan-made script. It is not affiliated with or endorsed by Rockstar Games, Take-Two, Cfx.re, Anthropic, or the family of Chris Edwards. The recorded voice lines, characters and models belong to the game and are played from the player's own copy. None of them are included here.
