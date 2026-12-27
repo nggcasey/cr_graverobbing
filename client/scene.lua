@@ -30,29 +30,50 @@ end
 
 local BACK_BONE, BACK_TILT = 24818, 70.0 -- upper spine; degrees, 90 is straight up and down
 
----True while the ped is in a move made for holding the shovel. In any other pose it would stick out sideways.
-local function gripping(ped)
-    return IsEntityPlayingAnim(ped, 'random@burial', 'a_burial', 3) or IsEntityPlayingAnim(ped, 'random@burial', 'a_burial_stop', 3)
+---How the shovel should be held for what the ped is doing. In any other pose it would stick out sideways.
+---@return 'dig'|'swing'|'back'
+local function gripFor(ped)
+    if IsEntityPlayingAnim(ped, 'melee@large_wpn@streamed_core', 'ground_attack_on_spot', 3) then return 'swing' end
+    if IsEntityPlayingAnim(ped, 'random@burial', 'a_burial', 3) or IsEntityPlayingAnim(ped, 'random@burial', 'a_burial_stop', 3) then return 'dig' end
+    return 'back'
 end
 
----Puts a tool in the hands, or slings it across the back.
-local function carry(entry, inHands)
-    entry.inHands = inHands
+---Offset and rotation that hold the shovel like a baseball bat, which is what the swing was animated with.
+---The bat's own model says which way it points from the hand.
+local function swingGrip(object)
+    local low, high = GetModelDimensions(joaat('w_me_bat'))
+    local reach, axis, sign = 0.0, 'z', 1.0
+    for _, key in ipairs({ 'x', 'y', 'z' }) do
+        if high[key] > reach then reach, axis, sign = high[key], key, 1.0 end
+        if -low[key] > reach then reach, axis, sign = -low[key], key, -1.0 end
+    end
+
+    local _, top = GetModelDimensions(GetEntityModel(object))
+    local along = sign * math.max(0.0, top.z - 0.25) -- hands go near the top of the handle, blade pointing away
+    if axis == 'x' then return vec3(along, 0.0, 0.0), vec3(0.0, -90.0 * sign, 0.0) end
+    if axis == 'y' then return vec3(0.0, along, 0.0), vec3(90.0 * sign, 0.0, 0.0) end
+    return vec3(0.0, 0.0, along), vec3(sign > 0 and 180.0 or 0.0, 0.0, 0.0)
+end
+
+---Puts a tool in the hands, or slings the shovel across the back.
+local function carry(entry, grip)
+    entry.grip = grip
     local parts = TOOLS[entry.tool]
     for i = 1, #entry.props do
         local object, part = entry.props[i], parts[i]
-        DetachEntity(object, false, false)
-        if inHands then
-            AttachEntityToEntity(object, entry.ped, GetPedBoneIndex(entry.ped, part[2]), part[3], part[4], part[5], 0.0, 0.0, 0.0, true, true, false, true, 1, true)
-        else
+        local bone, offset, rotation = part[2], vec3(part[3], part[4], part[5]), vec3(0.0, 0.0, 0.0)
+        if grip == 'swing' then
+            offset, rotation = swingGrip(entry.props[1])
+        elseif grip == 'back' then
             -- the middle of the shaft goes between the shoulder blades, wherever the model keeps its origin
             local min, max = GetModelDimensions(GetEntityModel(object))
             local tilt, cx, cz = math.rad(BACK_TILT), (min.x + max.x) / 2, (min.z + max.z) / 2
-            AttachEntityToEntity(object, entry.ped, GetPedBoneIndex(entry.ped, BACK_BONE),
-                -0.05 - cz * math.sin(tilt) - cx * math.cos(tilt), -0.16 - max.y, cx * math.sin(tilt) - cz * math.cos(tilt),
-                0.0, BACK_TILT, 0.0, true, true, false, true, 1, true)
+            bone, rotation = BACK_BONE, vec3(0.0, BACK_TILT, 0.0)
+            offset = vec3(-0.05 - cz * math.sin(tilt) - cx * math.cos(tilt), -0.16 - max.y, cx * math.sin(tilt) - cz * math.cos(tilt))
         end
-        if i > 1 then SetEntityVisible(object, inHands, false) end -- the dirt on the blade
+        DetachEntity(object, false, false)
+        AttachEntityToEntity(object, entry.ped, GetPedBoneIndex(entry.ped, bone), offset.x, offset.y, offset.z, rotation.x, rotation.y, rotation.z, true, true, false, true, 1, true)
+        if i > 1 then SetEntityVisible(object, grip == 'dig', false) end -- the dirt on the blade
     end
 end
 
@@ -74,7 +95,7 @@ local function giveTool(serverId, tool, ped)
             entry.props[#entry.props + 1] = object
         end
     end
-    carry(entry, tool ~= 'shovel' or gripping(ped))
+    carry(entry, tool == 'shovel' and gripFor(ped) or 'dig')
 end
 
 function Scene.shovel()
@@ -102,8 +123,8 @@ CreateThread(function()
                 removeTool(serverId)
             elseif not entry or entry.tool ~= tool or entry.ped ~= ped then
                 giveTool(serverId, tool, ped)
-            elseif tool == 'shovel' and entry.inHands ~= gripping(ped) then
-                carry(entry, not entry.inHands)
+            elseif tool == 'shovel' and entry.grip ~= gripFor(ped) then
+                carry(entry, gripFor(ped))
             end
         end
         for serverId in pairs(held) do

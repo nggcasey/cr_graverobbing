@@ -253,11 +253,14 @@ local function dropCamera(cam, ms)
     DestroyCam(cam, false)
 end
 
----Stands ready with the shovel in both hands, or drives it down. Uses the digging clip, which fits the shovel's grip.
-local function shovelPose(ped, strike)
-    if not FX.dict('random@burial') then return end
-    TaskPlayAnim(ped, 'random@burial', 'a_burial', 6.0, -4.0, -1, 1, 0.0, false, false, false)
-    return strike and math.max(1.0, math.min(2.5, GetAnimDuration('random@burial', 'a_burial') * 0.5 / 0.9)) or 0.0
+local SWING, SWING_CLIP = 'melee@large_wpn@streamed_core', 'ground_attack_on_spot'
+
+---Smashes downwards, or waits at the very start of the same swing with the tool ready.
+---@return number? speed to keep the clip at
+local function swing(ped, strike)
+    if not FX.dict(SWING) then return end
+    TaskPlayAnim(ped, SWING, SWING_CLIP, strike and 8.0 or 4.0, -4.0, -1, strike and 2 or 1, 0.0, false, false, false)
+    return strike and 1.0 or 0.0
 end
 
 local function breakOpen()
@@ -269,18 +272,15 @@ local function breakOpen()
     setTool(true)
     local cam = coffinCamera()
     local hits, needed, nextHit = 0, 4, GetGameTimer() + 500
-    local withShovel = State.config.general.crowbarItem == ''
-    local speed, striking = withShovel and shovelPose(ped, false), false
+    local speed, striking = swing(ped, false), false
     FX.hush(true)
 
     while hits < needed and not interrupted() do
         Wait(0)
         lockControls()
         FX.help(locale('help_open'))
-        if withShovel then
-            if striking and GetGameTimer() > nextHit then speed, striking = shovelPose(ped, false), false end
-            if speed then SetEntityAnimSpeed(ped, 'random@burial', 'a_burial', speed) end
-        end
+        if striking and GetGameTimer() > nextHit then speed, striking = swing(ped, false), false end
+        if speed then SetEntityAnimSpeed(ped, SWING, SWING_CLIP, speed) end
         FX.bars({ { label = locale('bar_lid'), value = hits / needed, color = { 160, 110, 60 } } })
 
         if pressed(KEY_LEAVE) then
@@ -293,11 +293,7 @@ local function breakOpen()
         if pressed(KEY_ACT) and GetGameTimer() > nextHit then
             nextHit = GetGameTimer() + 1050
             hits = hits + 1
-            if withShovel then
-                speed, striking = shovelPose(ped, true), true
-            else
-                FX.anim(ped, 'melee@large_wpn@streamed_core', 'ground_attack_on_spot', 0, 1000, 8.0)
-            end
+            speed, striking = swing(ped, true), true
             CreateThread(function()
                 Wait(380)
                 if not State.session then return end
@@ -310,9 +306,9 @@ local function breakOpen()
         end
     end
 
-    RemoveAnimDict('random@burial')
+    RemoveAnimDict(SWING)
     if interrupted() then
-        if withShovel then StopAnimTask(ped, 'random@burial', 'a_burial', 2.0) end
+        StopAnimTask(ped, SWING, SWING_CLIP, 2.0)
         dropCamera(cam, 0)
         FX.hush(false)
         setTool(false)
