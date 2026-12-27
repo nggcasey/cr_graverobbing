@@ -1,0 +1,63 @@
+--[[
+    Asset lists. The script picks the first entry your game build has, so newer
+    DLC assets are used when available and base-game assets otherwise.
+]]
+return {
+    -- Headstone props that count as a grave when looked at.
+    -- Most of these are rows of stones: each stone in the row is its own grave.
+    gravestones = {
+        'prop_gravestones_01a', 'prop_gravestones_02a', 'prop_gravestones_03a', 'prop_gravestones_04a',
+        'prop_gravestones_05a', 'prop_gravestones_06a', 'prop_gravestones_07a', 'prop_gravestones_08a',
+        'prop_gravestones_09a', 'prop_gravestones_10a', 'prop_gravetomb_01a', 'prop_gravetomb_02a',
+        'prop_prlg_gravestone_01a', 'prop_prlg_gravestone_02a', 'prop_prlg_gravestone_03a',
+        'prop_prlg_gravestone_04a', 'prop_prlg_gravestone_05a', 'prop_prlg_gravestone_06a',
+        'test_prop_gravestones_01a', 'test_prop_gravestones_02a', 'test_prop_gravestones_04a',
+        'test_prop_gravestones_05a', 'test_prop_gravestones_07a', 'test_prop_gravestones_08a',
+        'test_prop_gravestones_09a', 'test_prop_gravetomb_01a', 'test_prop_gravetomb_02a',
+        'm23_1_prop_m31_gravestones_01a', 'm23_1_prop_m31_gravestones_02a',
+        'm23_1_prop_m31_gravestones_07a', 'm23_1_prop_m31_gravetomb_01a',
+    },
+
+    props = {
+        shovel = { 'prop_tool_shovel', 'prop_ld_shovel' },
+        shovelDirt = { 'prop_ld_shovel_dirt' },
+        crowbar = { 'w_me_crowbar', 'prop_ing_crowbar' },
+        coffinClosed = { 'prop_coffin_02b', 'prop_coffin_01' },
+        coffinBroken = { 'prop_coffin_02' },
+        dirtPile = { 'prop_pile_dirt_01', 'prop_pile_dirt_04' },
+        light = { 'm24_2_prop_m42_lantern_01a', 'm25_2_prop_m52_lantern_01a', 'prop_mem_candle_01' },
+        ghosts = {
+            'm23_1_prop_m31_ghostskidrow_01a', 'm23_1_prop_m31_ghostsalton_01a',
+            'm23_1_prop_m31_ghostrurmeth_01a', 'm23_1_prop_m31_ghostzombie_01a',
+            'm23_1_prop_m31_ghostjohnny_01a',
+        },
+    },
+
+    peds = {
+        zombies = { 'g_m_m_zombie_01', 'g_m_m_zombie_02', 'g_m_m_zombie_03', 'g_m_m_zombie_04', 'g_m_m_zombie_05', 'u_m_y_zombie_01' },
+        actor = { 'u_m_y_zombie_01' },
+        -- Used when the DLC ghosts above are not in your game build.
+        ghostFallback = { 'u_f_y_corpse_01', 'u_f_m_corpse_01' },
+        crow = { 'a_c_crow' },
+    },
+
+    -- Headstones the admin placement tool cycles through.
+    placeable = {
+        'prop_prlg_gravestone_01a', 'prop_prlg_gravestone_02a', 'prop_prlg_gravestone_03a',
+        'prop_prlg_gravestone_04a', 'prop_prlg_gravestone_05a', 'prop_prlg_gravestone_06a',
+        'prop_gravetomb_01a', 'prop_gravetomb_02a',
+    },
+
+    -- Rockstar ped voices your character borrows for reactions. Each character always gets the same one.
+    voices = {
+        male = {
+            'A_M_M_BEVHILLS_01_WHITE_FULL_01', 'A_M_M_SKATER_01_WHITE_FULL_01', 'A_M_Y_HIPSTER_01_WHITE_FULL_01',
+            'A_M_Y_BUSINESS_02_BLACK_FULL_01', 'A_M_M_EASTSA_02_LATINO_FULL_01', 'A_M_Y_SKATER_02_BLACK_FULL_01',
+            'S_M_M_TRUCKER_01_WHITE_FULL_01', 'A_M_Y_KTOWN_01_KOREAN_FULL_01',
+        },
+        female = {
+            'A_F_M_BEVHILLS_01_WHITE_FULL_01', 'A_F_Y_HIPSTER_02_WHITE_FULL_01', 'A_F_Y_FITNESS_02_BLACK_FULL_01',
+            'A_F_Y_EASTSA_01_LATINO_FULL_01', 'A_F_M_SALTON_01_WHITE_FULL_01', 'A_F_Y_BUSINESS_03_CHINESE_FULL_01',
+        },
+    },
+}

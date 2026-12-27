@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Grave robbing</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="vignette"></div>
+<div id="flash"></div>
+
+<main id="panel" hidden aria-label="Grave robbing settings">
+  <aside>
+    <header><h1>Grave robbing</h1><p id="status"></p></header>
+    <nav id="nav"></nav>
+    <button id="close" class="quiet">Close <kbd>Esc</kbd></button>
+  </aside>
+  <section id="page"></section>
+  <footer id="savebar" hidden>
+    <span id="saveText">Unsaved changes</span>
+    <button id="discard" class="quiet">Discard</button>
+    <button id="save" class="primary">Save</button>
+  </footer>
+  <div id="toast" role="status" hidden></div>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

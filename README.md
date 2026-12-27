@@ -1,0 +1,102 @@
+# Grave robbing for Qbox
+
+Dig up graves at night, break the coffin open and decide how greedy to be. The dead object to all of it, and only the robber sees them.
+
+## Requirements
+
+| Resource | Used for |
+|---|---|
+| [qbx_core](https://github.com/Qbox-project/qbx_core) | Players, jobs, notifications |
+| [ox_lib](https://github.com/overextended/ox_lib) | Callbacks, zones, text |
+| [ox_inventory](https://github.com/overextended/ox_inventory) | Tools, loot and pills |
+| [ox_target](https://github.com/overextended/ox_target) | Choosing a grave |
+| [oxmysql](https://github.com/overextended/oxmysql) | Saving settings and hallucinations |
+
+OneSync must be on, and the server artifact must be 7290 or newer.
+
+Optional: ps-dispatch, cd_dispatch or qs-dispatch for police alerts (a built-in alert is used otherwise), and Renewed-Weathersync so the server can enforce the night-only rule.
+
+## Install
+
+1. Put the folder in your resources and keep the name `cr_graverobbing`. The shovel and the pills point to it by name.
+2. Add the items: paste everything in `install/items.lua` inside the table in `ox_inventory/data/items.lua`.
+3. Add the icons: copy every file in `install/images/` to `ox_inventory/web/images/`.
+4. In `server.cfg`, add this after the resources listed above:
+   ```
+   ensure cr_graverobbing
+   ```
+5. Restart the whole server. ox_inventory only reads new items when it starts.
+6. Give players a way to get the items below. Nothing sells them until you do.
+
+There is no SQL file to run. The tables `graverobbing_store` and `graverobbing_minds` are created on first start.
+
+### Items
+
+| Item | What it is for | Where players get it |
+|---|---|---|
+| `shovel` | Needed to dig, and wears out | You choose, for example a hardware shop |
+| `antipsychotics` | Stops hallucinations | You choose, for example the EMS armoury |
+| `bone_fragment`, `antique_coin`, `gold_tooth`, `silver_crucifix`, `old_locket`, `pocket_watch`, `mourning_ring`, `human_skull`, `cursed_idol` | Loot | Graves |
+
+`money` is also in the default loot and comes with ox_inventory. Loot that ox_inventory does not know is skipped, and the server console lists what is missing at startup.
+
+To sell an item in an ox_inventory shop, add a line such as `{ name = 'antipsychotics', price = 50 }` to that shop's `inventory` in `ox_inventory/data/shops.lua`.
+
+### Upgrading from `graverobbing`
+
+Remove the old folder, change `ensure graverobbing` to `ensure cr_graverobbing`, and replace the `graverobbing.` exports on the shovel and pills in `ox_inventory/data/items.lua`. Settings, loot, cemeteries and hallucinations are kept, because the table names have not changed.
+
+## Playing
+
+- At night in a cemetery, use ox_target on a headstone, or use the shovel from your inventory while facing one.
+- **Digging:** press E when the marker is in the green. Missing hits rock, which makes noise.
+- **Opening:** press E four times to smash the lid.
+- **Searching:** hold E. After each search you can walk away or go deeper. Going deeper means better loot, more dread and more chance of a witness.
+- If something attacks, you are free to fight or run. Come back to the grave afterwards and carry on.
+- Ghosts cannot be shot. Hold a flashlight beam on them, or outrun them.
+
+## Admin panel: `/graveadmin`
+
+Members of `group.admin` can use it. Changes apply straight away and are stored in the database.
+
+| Page | What you can change |
+|---|---|
+| Overview | Who is robbing right now, cooldowns |
+| General | Tools, night hours, difficulty, cooldowns, hourly limit, shovel wear |
+| Loot | Items, amounts, weights with live odds, tiers, greed bonus |
+| Police | Minimum police, chance per step, delay, location blur, dispatch system |
+| Scares | Chance and weight of each scare, zombie and ghost strength, whether they can kill, and buttons to try each one on yourself |
+| Hallucinations | How quickly players fall ill, how often episodes come, pill strength, and check or cure one player |
+| Cemeteries | Add, resize, open or close cemeteries, and mark or place graves |
+| Immersion | Volume, voice lines, music, epitaphs, cinematic camera, lightning |
+
+**Custom maps:** stand in the cemetery, add it on the Cemeteries page, then choose *Place and mark graves*. You can mark headstones that already exist or place new ones. *Saved graves only* limits a cemetery to the graves you marked.
+
+## Dread and hallucinations
+
+- **Dread** is per grave and runs from 0 to 100: 9 for each bad scoop, 12 for opening the coffin, 22 for each search. It raises the chance of scares and is gone when you leave.
+- **Torment** is what stays behind. A share of each grave's dread is saved to the character and slowly fades. Past a threshold, every grave risks hallucinations.
+- Hallucinations follow the character everywhere, through relogs and restarts, until they use `antipsychotics`. Only they can see them.
+- Everything is under Hallucinations in the admin panel, including a way to check or cure one player.
+- For EMS scripts, on the server: `exports.cr_graverobbing:getMind(source)` returns `{ torment, afflicted }`, and `exports.cr_graverobbing:treatMind(source, full)` treats them without a pill.
+
+## Exploit protection
+
+- The server runs the whole robbery and picks all loot, police alerts and scares. The client only reports that a step is finished.
+- Every step checks a secret session token, the step order, real elapsed time, distance to the grave, health, handcuffs, vehicle, routing bucket and tools.
+- A search is counted before items are given, so repeated requests cannot pay twice.
+- Graves are matched by position, so shifting the coordinates does not avoid a cooldown.
+- Cooldowns and hourly limits follow the character. They survive a relog, but not a script restart.
+- Every admin request checks the permission again on the server. Values are clamped, and items must exist in ox_inventory.
+- All requests are rate limited. Suspicious ones are written to the console and `lib.logger`. Set `strikesToKick` in `config/server.lua` to kick repeat offenders.
+- No networked entities are created, so strict entity lockdown can stay on.
+
+Some things stay on the client and cannot be enforced: a cheater can time every scoop perfectly or ignore the scares. Neither gives extra loot beyond the normal limits.
+
+## Things to know
+
+- Only the Hill Valley cemetery in Pacific Bluffs is set up at first.
+- "Only at night" is enforced by the server when `GlobalState.currentTime` exists (Renewed-Weathersync sets it). Otherwise only the player's own clock is checked.
+- The newest zombies and ghosts need game build 3258 or later. Older builds use base-game stand-ins.
+- If your anticheat blocks local peds, allow this resource, or the zombies will not appear.
+- Your own hooks go in `config/server.lua`: `customDispatch` and `onLooted`. All text is in `locales/en.json`.

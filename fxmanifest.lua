@@ -1,0 +1,47 @@
+fx_version 'cerulean'
+game 'gta5'
+lua54 'yes'
+use_experimental_fxv2_oal 'yes'
+
+name 'cr_graverobbing'
+description 'Immersive grave robbing for Qbox, with things that do not want to be robbed'
+version '1.1.0'
+
+ox_lib 'locale'
+
+shared_scripts {
+    '@ox_lib/init.lua',
+}
+
+client_scripts {
+    '@qbx_core/modules/playerdata.lua',
+    'client/main.lua',
+}
+
+server_scripts {
+    '@oxmysql/lib/MySQL.lua',
+    'server/main.lua',
+}
+
+ui_page 'web/index.html'
+
+files {
+    'config/client.lua',
+    'data/*.lua',
+    'client/*.lua',
+    'locales/*.json',
+    'web/index.html',
+    'web/style.css',
+    'web/app.js',
+    'web/sounds/*.ogg',
+}
+
+dependencies {
+    '/server:7290',
+    '/onesync',
+    'ox_lib',
+    'ox_inventory',
+    'ox_target',
+    'oxmysql',
+    'qbx_core',
+}
