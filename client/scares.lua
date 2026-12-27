@@ -907,6 +907,16 @@ function Scares.soothe()
     if imagined then soothed = true end
 end
 
+---Foul air from the coffin: blurred sight and a little damage.
+function Scares.choke()
+    imagined = false
+    FX.sound('breath', { volume = 1.0, rate = 1.2 })
+    FX.warp(6000)
+    FX.flash('hurt', 0.4)
+    hurt(12)
+    FX.say('GENERIC_CURSE_HIGH', nil, true)
+end
+
 ---The body takes hold of the player: it is suddenly in their face, and it hurts.
 function Scares.grab(ctx)
     local body = ctx.body

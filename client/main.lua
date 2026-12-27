@@ -536,6 +536,33 @@ local function showFinds(reply)
     if reply.dropped then notify('dropped', 'inform') end
 end
 
+---Plays out how disturbing the dead went: the finds, or the punishment.
+---@param name string start of the text keys, such as `frisk` for `frisk_grab`
+---@param body? table { body, at, model } when the body itself should do the grabbing
+local function settle(name, reply, session, body)
+    if not reply.outcome then
+        showFinds(reply)
+        return Wait(1200)
+    end
+
+    Wait(500)
+    FX.subtitle(locale(name .. '_' .. reply.outcome), 4500)
+    if reply.outcome == 'grab' then
+        body = body or {}
+        Scares.grab({ scene = session.scene, at = body.at, model = body.model, body = body.body })
+    elseif reply.outcome == 'gas' then
+        Scares.choke()
+    elseif reply.outcome == 'needle' then
+        FX.flash('hurt', 0.6)
+        FX.warp(4000)
+        FX.say('GENERIC_CURSE_HIGH', nil, true)
+    elseif reply.outcome == 'zombies' then
+        Scares.play('zombies', { scene = session.scene, amount = reply.amount })
+    elseif reply.outcome == 'haunt' then
+        Scares.haunt(reply.minutes)
+    end
+end
+
 local function liftBody()
     if not takePosition() then return notify('blocked') end
     local session, ped = State.session, cache.ped
@@ -544,15 +571,23 @@ local function liftBody()
     FX.anim(ped, 'mini@repair', 'fixing_a_player', 1)
     FX.sound('creak', { volume = 0.8 })
     FX.say('GENERIC_CURSE_MED')
-    if not work(3200) or not ask('lift', session) then return ClearPedTasks(ped) end
+    local reply = work(3200) and ask('lift', session)
+    if not reply then return ClearPedTasks(ped) end
 
     session.lifted = true
     ClearPedTasks(ped)
     FX.sound('knock', { volume = 0.6, rate = 0.7 })
-    FX.subtitle(locale('body_out'), 4000)
+    FX.subtitle(locale(reply.outcome and 'body_out' or 'lift_reward'), 4000)
+    Wait(reply.outcome and 1500 or 0)
+    settle('lift', reply, session)
+    if not reply.outcome then
+        SetTimeout(3000, function() -- the nudge towards the pockets comes after the find
+            if State.session == session and not State.busy and not State.threat then FX.subtitle(locale('body_out'), 4000) end
+        end)
+    end
 end
 
----Kneels and goes through something: the bottom of the coffin, or the body's pockets.
+---Kneels and goes through something, such as the bottom of the coffin.
 local function rummage(name, flag)
     local session, ped = State.session, cache.ped
     FX.anim(ped, 'amb@medic@standing@kneel@base', 'base', 1)
@@ -567,9 +602,7 @@ local function rummage(name, flag)
     if not reply then return end
     session[flag] = true
     FX.anim(ped, 'amb@medic@standing@kneel@exit', 'exit', 0, 1800)
-    showFinds(reply)
-    Wait(1200)
-    if reply.scare then Scares.play(reply.scare, { scene = session.scene, amount = reply.amount }) end
+    settle(name, reply, session)
 end
 
 local function checkUnder()
@@ -598,25 +631,8 @@ local function friskBody()
     session.frisked = true
     FX.anim(ped, 'amb@medic@standing@kneel@exit', 'exit', 0, 1800)
 
-    if not reply.outcome then
-        showFinds(reply)
-        return Wait(1200)
-    end
-
-    Wait(500)
     local body, at, model = Scene.body(session.scene)
-    FX.subtitle(locale('frisk_' .. reply.outcome), 4500)
-    if reply.outcome == 'grab' then
-        Scares.grab({ scene = session.scene, at = at, model = model, body = body })
-    elseif reply.outcome == 'needle' then
-        FX.flash('hurt', 0.6)
-        FX.warp(4000)
-        FX.say('GENERIC_CURSE_HIGH', nil, true)
-    elseif reply.outcome == 'zombies' then
-        Scares.play('zombies', { scene = session.scene, amount = reply.amount })
-    else
-        Scares.haunt(reply.minutes)
-    end
+    settle('frisk', reply, session, { body = body, at = at, model = model })
 end
 
 local TROUBLE = { reward = 'selfie_reward', zombies = 'selfie_zombies', police = 'selfie_police', haunt = 'selfie_haunt' }

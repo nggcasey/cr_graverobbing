@@ -56,7 +56,7 @@ Remove the old folder, change `ensure graverobbing` to `ensure cr_graverobbing`,
 - At night in a cemetery, use ox_target on a headstone, or use the shovel from your inventory while facing one.
 - **Digging:** press E when the marker is in the green. Missing hits rock, which makes noise and can drop soil back into the hole. Difficulty sets how many good hits each scoop needs.
 - **Opening:** press E four times to smash the lid.
-- **The body:** press G at the open coffin to lift it out, then G again to check underneath. Use ox_target on the body to frisk it or take a selfie with it. Frisking pays well, but sometimes the body objects and you get nothing. The selfie always ends badly for your nerves. It either causes trouble or earns a text from the dead, with money sent to the robber's bank. The text goes through npwd when it is running, and shows on screen otherwise.
+- **The body:** press G at the open coffin to lift it out, then G again to check underneath. Use ox_target on the body to frisk it or take a selfie with it. Every one of these is a gamble: it either pays or punishes, and frisking pays best. The selfie always ends badly for your nerves. It either causes trouble or earns a text from the dead, with money sent to the robber's bank. The text goes through npwd when it is running, and shows on screen otherwise.
 - **Searching:** hold E. After each search you can walk away or go deeper. Going deeper means better loot, more dread and more chance of a witness.
 - If something attacks, you are free to fight or run. Come back to the grave afterwards and carry on.
 - **Zombies** run from a silver crucifix. Use it from the inventory and face them until they fall apart. Players are only given hints about this, and the hints stop once they have done it.

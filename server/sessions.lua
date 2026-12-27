@@ -461,50 +461,67 @@ local function bodyStep(src, token, flag, needsBody)
     return session
 end
 
+---A roll that is never empty, unless there is no loot set up at all.
+local function sureLoot(depth)
+    local items = {}
+    for _ = 1, 8 do
+        items = Loot.roll(depth)
+        if #items > 0 then break end
+    end
+    return items
+end
+
+---Disturbing the dead always ends one of two ways: something worth having, or a punishment and nothing else.
+---@param risk number chance of the punishment
+---@param troubles table weighted punishments; the first one also stands in when hauntings are off
+local function gamble(src, session, risk, troubles, depth, what)
+    local s = Store.settings.scares
+    local result = {}
+
+    if chance(risk) then
+        result.outcome = s.enabled and weighted(troubles) or troubles[1][1]
+        session.extra = (session.extra or 0) + 15
+        if result.outcome == 'zombies' then
+            result.amount = math.random(s.zombieMin, s.zombieMax)
+        elseif result.outcome == 'haunt' then
+            result.minutes = s.hauntMinutes
+        elseif result.outcome == 'needle' then
+            session.extra = session.extra + 25
+        elseif result.outcome == 'police' then
+            maybeAlert(session, 100, 'thud')
+        end
+    else
+        result.found, result.best, result.dropped = handOut(src, session, sureLoot(depth), what)
+    end
+
+    result.dread = dreadOf(session)
+    return result
+end
+
+local LIFT_TROUBLE = { { 'gas', 45 }, { 'police', 25 }, { 'zombies', 15 }, { 'haunt', 15 } }
+local UNDER_TROUBLE = { { 'gas', 25 }, { 'grab', 35 }, { 'zombies', 20 }, { 'haunt', 20 } }
+local FRISK_TROUBLE = { { 'needle', 25 }, { 'grab', 35 }, { 'zombies', 20 }, { 'haunt', 20 } }
+
 function Sessions.lift(src, token)
     local session, reason = bodyStep(src, token, 'lifted', false)
     if not session then return { error = reason } end
     session.extra = (session.extra or 0) + 5
     session.scene.body = math.random(1000)
     sendScene(session.scene)
-    return { dread = dreadOf(session) }
+    return gamble(src, session, Store.settings.general.liftRisk, LIFT_TROUBLE, 1, 'lifting the body')
 end
 
----Searching where the body lay, or going through its pockets.
-local function rummage(src, token, flag, depth, what)
-    local session, reason = bodyStep(src, token, flag, true)
+function Sessions.under(src, token)
+    local session, reason = bodyStep(src, token, 'under', true)
     if not session then return { error = reason } end
-    local found, best, dropped = handOut(src, session, Loot.roll(depth), what)
-    local scare, amount = rollScare(session, Store.settings.scares.searchChance, 'major')
-    return { found = found, best = best, dropped = dropped, scare = scare, amount = amount, dread = dreadOf(session) }
+    return gamble(src, session, Store.settings.general.underRisk, UNDER_TROUBLE, 2, 'under the body')
 end
 
-function Sessions.under(src, token) return rummage(src, token, 'under', 2, 'under the body') end
-
-local FRISK_TROUBLE = { { 'grab', 35 }, { 'needle', 25 }, { 'zombies', 20 }, { 'haunt', 20 } }
-
----A gamble: pockets pay better than anywhere else, unless the body objects.
+---Pockets pay better than anywhere else.
 function Sessions.frisk(src, token)
     local session, reason = bodyStep(src, token, 'frisked', true)
     if not session then return { error = reason } end
-
-    local s = Store.settings.scares
-    local result = {}
-
-    if chance(Store.settings.general.friskRisk) then
-        result.outcome = s.enabled and weighted(FRISK_TROUBLE) or 'needle'
-        session.extra = (session.extra or 0) + (result.outcome == 'needle' and 40 or 15)
-        if result.outcome == 'zombies' then
-            result.amount = math.random(s.zombieMin, s.zombieMax)
-        elseif result.outcome == 'haunt' then
-            result.minutes = s.hauntMinutes
-        end
-    else
-        result.found, result.best, result.dropped = handOut(src, session, Loot.roll(3), 'body pockets')
-    end
-
-    result.dread = dreadOf(session)
-    return result
+    return gamble(src, session, Store.settings.general.friskRisk, FRISK_TROUBLE, 3, 'body pockets')
 end
 
 local TROUBLE = { { 'zombies', 40 }, { 'police', 25 }, { 'haunt', 35 } }
