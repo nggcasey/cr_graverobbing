@@ -36,7 +36,7 @@ local function hasShovel()
 end
 
 local function mayDig()
-    return State.config and State.config.general.enabled and not State.session and not State.busy and not State.threat
+    return State.config and State.config.general.enabled and not State.session and not State.busy and not State.threat and not State.talking
         and not State.placing and not cache.vehicle and not incapacitated()
 end
 
@@ -682,7 +682,7 @@ end
 local STEPS = { scoop = dig, open = breakOpen, search = search }
 
 local function runAction(action)
-    if not State.session or State.busy or State.threat then return end
+    if not State.session or State.busy or State.threat or State.talking then return end
     busy(true)
     local ok, err = pcall(action)
     if not ok then
@@ -710,7 +710,7 @@ local function watchBody(session)
     session.targeted = body
     if not body then return end
 
-    local function free() return State.session == session and not State.busy and not State.threat end
+    local function free() return State.session == session and not State.busy and not State.threat and not State.talking end
     session.bodyZone = exports.ox_target:addSphereZone({ coords = vec3(at.x, at.y, at.z + 0.2), radius = 1.25, options = {
         {
             name = 'cr_graverobbing_frisk', icon = 'fa-solid fa-hand', label = locale('frisk'), distance = 3.0,
@@ -745,7 +745,7 @@ local function watch(session)
     while State.session == session do
         local sleep = 300
         watchBody(session)
-        if not State.busy and not State.threat then
+        if not State.busy and not State.threat and not State.talking then
             if incapacitated() then
                 endSession()
                 break

@@ -224,7 +224,20 @@ function FX.say(line, params, force)
 end
 
 ---Lines recorded for the Vinewood Zombie, spoken by any ped.
+---@param line string|string[] with a list, the first one the actor really recorded is used
 function FX.zombieSay(ped, line, params)
+    if type(line) == 'table' then
+        local options = line
+        line = options[#options]
+        SetAmbientVoiceName(ped, 'ZOMBIE')
+        for i = 1, #options do
+            local exists = DoesContextExistForThisPed(ped, options[i], false)
+            if exists and exists ~= 0 then
+                line = options[i]
+                break
+            end
+        end
+    end
     PlayPedAmbientSpeechWithVoiceNative(ped, line, 'ZOMBIE', params or 'SPEECH_PARAMS_FORCE_SHOUTED', false)
 end
 

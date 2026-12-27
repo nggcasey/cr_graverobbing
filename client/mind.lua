@@ -10,7 +10,7 @@ local run = 0 -- changes whenever the state does, which ends the old loop
 
 ---Never during a grave, a menu, a loading screen or while down.
 local function quiet()
-    return State.config and State.config.mind.enabled and not State.session and not State.threat and not State.busy and not State.placing
+    return State.config and State.config.mind.enabled and not State.session and not State.threat and not State.busy and not State.talking and not State.placing
         and not IsPauseMenuActive() and not IsNuiFocused() and not IsScreenFadedOut() and not LocalPlayer.state.invBusy
         and not IsPedDeadOrDying(cache.ped, true) and not (QBX.PlayerData.metadata or {}).inlaststand
 end

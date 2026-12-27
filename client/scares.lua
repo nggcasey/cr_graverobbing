@@ -776,7 +776,78 @@ local MONOLOGUE = {
     { 4, 'iamtheundead', { 'a', 'b', 'c' } },
 }
 
----Everyone braces for an attack. It is an actor rehearsing.
+local KEY_PAY, KEY_REFUSE = 38, 47 -- INPUT_PICKUP, INPUT_DETONATE
+
+---Waits for the player to answer his offer.
+---@return 'pay'|'refuse'|'ignore'
+local function answer(actor)
+    local stop = GetGameTimer() + 15000
+    while GetGameTimer() < stop do
+        Wait(0)
+        if State.threat or dead() or not DoesEntityExist(actor) then break end
+        if #(GetEntityCoords(cache.ped) - GetEntityCoords(actor)) > 9.0 then break end
+        FX.help(locale('actor_help'))
+        if IsControlJustPressed(0, KEY_PAY) then return 'pay' end
+        if IsControlJustPressed(0, KEY_REFUSE) then return 'refuse' end
+    end
+    return 'ignore'
+end
+
+---Twenty dollars of therapy: he performs the whole time he is supposed to be listening.
+local function therapy(actor)
+    FX.zombieSay(actor, { 'GENERIC_THANKS', 'GENERIC_HI' })
+    local topic, act = math.random(3), MONOLOGUE[math.random(#MONOLOGUE)]
+    for i, part in ipairs(act[3]) do
+        if not DoesEntityExist(actor) then return end
+        local dict = ('special_ped@zombie@monologue_%d@monologue_%d%s'):format(act[1], act[1], part)
+        local clip = ('%s_%d'):format(act[2], i - 1)
+        FX.anim(actor, dict, clip, 0)
+        FX.subtitle(locale(('actor_paid_%d_%d'):format(topic, i)), 5000)
+        Wait(math.max(4500, math.min(7000, math.floor(GetAnimDuration(dict, clip) * 1000))))
+    end
+    FX.zombieSay(actor, { 'GENERIC_BYE', 'GENERIC_WHATEVER' })
+    FX.subtitle(locale('actor_paid_end'), 4500)
+    Wait(3500)
+end
+
+---Everyone braces for an attack. It is an actor, and he has a side business.
+local function meetActor(actor, spot, heading)
+    SetEntityVisible(actor, false, false)
+    SetEntityInvincible(actor, true)
+    FX.hush(true)
+    FX.sound('groan_1', { coords = spot, range = 25.0 })
+    FX.music(true)
+    climbOut(actor, spot, heading, false)
+    TaskTurnPedToFaceEntity(actor, cache.ped, 1200)
+    Wait(1300)
+    FX.music(false)
+
+    FX.zombieSay(actor, 'GENERIC_HI')
+    FX.subtitle(locale('actor_1'), 4000)
+    Wait(2500)
+    FX.say('GENERIC_SHOCKED_HIGH', nil, true)
+    Wait(1500)
+
+    FX.zombieSay(actor, 'GENERIC_HOWS_IT_GOING')
+    FX.subtitle(locale('actor_offer'), 6000)
+    local choice = answer(actor)
+    if choice == 'pay' then
+        local reply = lib.callback.await('cr_graverobbing:therapy', false)
+        if not reply or reply.error then choice = 'broke' end
+    end
+    if not DoesEntityExist(actor) then return end
+
+    if choice == 'pay' then
+        therapy(actor)
+    else
+        TaskTurnPedToFaceEntity(actor, cache.ped, 800)
+        FX.zombieSay(actor, choice == 'ignore' and 'GENERIC_WHATEVER' or { 'GENERIC_INSULT_HIGH', 'GENERIC_INSULT_MED', 'GENERIC_WHATEVER' })
+        FX.subtitle(locale(choice == 'refuse' and 'actor_refuse_' .. math.random(3) or 'actor_' .. choice), 5000)
+        Wait(4500)
+    end
+    if not State.threat then FX.subtitle(locale('actor_2'), 4000) end
+end
+
 function major.actor(ctx)
     local origin = graveSpot(ctx)
     local spot = spotAround(origin, 2.5, 3.5) or origin
@@ -784,41 +855,22 @@ function major.actor(ctx)
     local actor = FX.ped(FX.model(assets.peds.actor), spot.x, spot.y, spot.z - 1.0, heading)
     if not actor then return minor.knock(ctx) end
 
+    State.talking = true
     CreateThread(function()
-        SetEntityVisible(actor, false, false)
-        SetEntityInvincible(actor, true)
-        FX.hush(true)
-        FX.sound('groan_1', { coords = spot, range = 25.0 })
-        FX.music(true)
-        climbOut(actor, spot, heading, false)
-        TaskTurnPedToFaceEntity(actor, cache.ped, 1200)
-        Wait(1300)
-        FX.music(false)
-
-        FX.zombieSay(actor, 'GENERIC_HI')
-        FX.subtitle(locale('actor_1'), 4000)
-        Wait(2500)
-        FX.say('GENERIC_SHOCKED_HIGH', nil, true)
-        Wait(1500)
-
-        local act = MONOLOGUE[math.random(#MONOLOGUE)]
-        for i, part in ipairs(act[3]) do
-            if not DoesEntityExist(actor) then return end
-            local dict = ('special_ped@zombie@monologue_%d@monologue_%d%s'):format(act[1], act[1], part)
-            local clip = ('%s_%d'):format(act[2], i - 1)
-            FX.anim(actor, dict, clip, 0)
-            if i == 1 then FX.zombieSay(actor, 'GENERIC_HOWS_IT_GOING') end
-            Wait(math.max(2500, math.min(7000, math.floor(GetAnimDuration(dict, clip) * 1000))))
-        end
-
-        FX.zombieSay(actor, 'GENERIC_WHATEVER')
-        FX.subtitle(locale('actor_2'), 4000)
-        Wait(1500)
-        SetEntityInvincible(actor, false)
-        TaskSmartFleePed(actor, cache.ped, 150.0, -1, false, false)
-        Wait(9000)
+        local ok, err = pcall(meetActor, actor, spot, heading)
+        State.talking = false -- whatever happened, the player gets their keys back
         FX.hush(false)
-        if DoesEntityExist(actor) then FX.smoke(GetEntityCoords(actor), 0.6) end
+        if not ok then
+            lib.print.error(('the Vinewood Zombie failed: %s'):format(err))
+            FX.music(false)
+        end
+        if DoesEntityExist(actor) then
+            SetEntityInvincible(actor, false)
+            ClearPedTasks(actor)
+            TaskSmartFleePed(actor, cache.ped, 150.0, -1, false, false)
+            Wait(9000)
+            if DoesEntityExist(actor) then FX.smoke(GetEntityCoords(actor), 0.6) end
+        end
         FX.delete(actor)
     end)
     Wait(6000)
@@ -869,7 +921,7 @@ function Scares.haunt(minutes)
         local rode = false
         Wait(20000)
         while GetGameTimer() < haunting and not dead() do
-            if not State.threat and not State.busy and not IsPauseMenuActive() then
+            if not State.threat and not State.busy and not State.talking and not IsPauseMenuActive() then
                 if cache.vehicle and not rode and GetEntitySpeed(cache.vehicle) > 11.0 then
                     rode = passenger()
                 elseif not cache.vehicle and GetInteriorFromEntity(cache.ped) == 0 then

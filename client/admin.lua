@@ -51,7 +51,7 @@ end)
 ---Plays a scare on the admin only. Purely local, so there is nothing to abuse.
 RegisterNUICallback('preview', function(body, reply)
     reply({})
-    if State.session or State.threat or State.busy then return end
+    if State.session or State.threat or State.busy or State.talking then return end
     closePanel()
     Wait(700)
     local name = body.name
