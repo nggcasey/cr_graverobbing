@@ -244,14 +244,14 @@ local function listen(ped, talking, stop)
     return true
 end
 
----Plays a street performer's own recording and waits for it to end.
----Names like PBZB_AAAA1 are their monologues, anything else is their everyday chatter.
+---Plays one of the game's own recordings and waits for it to end.
+---Names like PBZB_AAAA1 or RECGF_BHAB are single scripted lines, anything else is a voice's everyday chatter.
 ---@param voice string 'ZOMBIE' (the Vinewood Zombie, PBZB) or 'JESSE' (PBJS)
 ---@param line string
 ---@param stop? fun(): boolean
 ---@return boolean heard
 function FX.recorded(ped, voice, line, stop)
-    local scripted = line:match('^(PB%u%u)_%u%u%u%u%d?$')
+    local scripted = line:match('^(%u%u%u%u%u?)_%u%u%u%u%d?$')
     StopCurrentPlayingSpeech(ped)
     Wait(50)
     PlayPedAmbientSpeechWithVoiceNative(ped, line, scripted or voice, 'SPEECH_PARAMS_FORCE_SHOUTED', false)

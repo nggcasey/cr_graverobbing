@@ -80,7 +80,7 @@ end
 -- The priest has no recordings of his own, so he borrows Jesse's: the man who plays the Messiah on Vinewood Boulevard.
 local VOICE = 'JESSE'
 local RIGHT_THING = 'PBJS_AEAB' -- "Hey, you know, you gotta do the right things."
-local PRAISE = 'PBJS_ADAD'      -- "Praise! Oh man, it's so rad."
+local GIFT = 'RECGF_BHAB'       -- "This is for you, you earned it." Another man's voice, but nobody says it better.
 local BLESS = 'PBJS_ABAC'       -- "Oh, bless you all. Bless you."
 local FAREWELL = 'PBJS_ACAB'    -- "Everything's gonna be okay. Like the therapist above says."
 
@@ -159,7 +159,7 @@ local function knock(tip)
         if reverend then
             FX.anim(reverend, 'mp_common', 'givetake1_a', 48, 1800)
             FX.anim(cache.ped, 'mp_common', 'givetake1_a', 48, 1800)
-            FX.recorded(reverend, VOICE, PRAISE, halt)
+            FX.recorded(reverend, VOICE, GIFT, halt)
         end
         bless()
         if reverend then
