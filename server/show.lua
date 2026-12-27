@@ -3,10 +3,12 @@
 local config = require 'config.server'
 local Wallet = require 'server.wallet'
 local Security = require 'server.security'
+local Nearby = require 'server.nearby'
 
 local Show = {}
 
 local SEE, FORGET, LONGEST = 60.0, 80.0, 240
+local EVENT = 'cr_graverobbing:client:show'
 local shows = {} ---@type table<number, table> by the player it belongs to
 
 local LINES = {
@@ -44,58 +46,32 @@ local VALID = {
     leave = function(_, scared) return type(scared) == 'boolean' end,
 }
 
----@param only? boolean just the players who came close enough since the last time
-local function tell(owner, show, what, detail, only)
-    for _, id in ipairs(GetPlayers()) do
-        id = tonumber(id)
-        if id ~= owner then
-            local spot, before = show.public, show.seen[id]
-            local ped = GetPlayerPed(id)
-            local inside = ped ~= 0 and GetPlayerRoutingBucket(id) == 0
-            if inside and near(id, spot.x, spot.y, spot.z, SEE) then
-                show.seen[id] = true
-            elseif not inside or not near(id, spot.x, spot.y, spot.z, FORGET) then
-                show.seen[id] = nil
-            end
-            if (only and show.seen[id] and not before) or (not only and (show.seen[id] or (before and what == 'leave'))) then
-                TriggerClientEvent('cr_graverobbing:client:show', id, owner, spot, what, detail)
-            end
-        end
-    end
-end
-
 function Show.stop(src, scared)
     local show = shows[src]
     if not show then return end
     shows[src] = nil
-    tell(src, show, 'leave', scared == true)
-end
-
-local ticking = false
-
----Shows them to whoever walks up later, and ends scenes that never reported an end.
-local function tick()
-    if ticking then return end
-    ticking = true
-    CreateThread(function()
-        while next(shows) do
-            Wait(2000)
-            for owner, show in pairs(shows) do
-                if os.time() > show.stop then Show.stop(owner) else tell(owner, show, 'here', nil, true) end
-            end
-        end
-        ticking = false
-    end)
+    Nearby.remove(show.nearby)
+    Nearby.send(show.nearby, EVENT, src, show.public, 'leave', scared == true)
 end
 
 local function begin(src, at)
     if type(at) ~= 'table' or not LINES[at.kind] or not (number(at.x) and number(at.y) and number(at.z) and number(at.heading)) then return end
     if not allowed(src, at.kind) or not near(src, at.x, at.y, at.z, 15.0) then return end
     Show.stop(src)
-    local show = { seen = {}, stop = os.time() + LONGEST, public = { kind = at.kind, x = at.x + 0.0, y = at.y + 0.0, z = at.z + 0.0, heading = at.heading + 0.0 } }
+
+    local public = { kind = at.kind, x = at.x + 0.0, y = at.y + 0.0, z = at.z + 0.0, heading = at.heading + 0.0 }
+    local show, started = { public = public }, false
     shows[src] = show
-    tell(src, show, 'enter')
-    tick()
+    show.nearby = {
+        x = public.x, y = public.y, z = public.z, see = SEE, forget = FORGET, skip = src,
+        -- the first ones watch the entrance; whoever walks up later finds them already standing there
+        arrive = function(id) TriggerClientEvent(EVENT, id, src, public, started and 'here' or 'enter') end,
+    }
+    Nearby.add(show.nearby)
+    started = true
+    SetTimeout(LONGEST * 1000, function()
+        if shows[src] == show then Show.stop(src) end -- the owner's game never said it was over
+    end)
 end
 
 RegisterNetEvent('cr_graverobbing:server:show', function(what, detail)
@@ -105,7 +81,7 @@ RegisterNetEvent('cr_graverobbing:server:show', function(what, detail)
     local show = shows[src]
     if not show or not VALID[what] or not VALID[what](show, detail) then return end
     if what == 'leave' then return Show.stop(src, detail) end
-    tell(src, show, what, detail)
+    Nearby.send(show.nearby, EVENT, src, show.public, what, detail)
 end)
 
 return Show

@@ -28,7 +28,7 @@ register('selfie', 5000, 3, Sessions.selfie)
 
 register('sync', 10000, 4, function(src)
     while not Store.ready do Wait(100) end
-    return { config = Store.public(), scenes = Sessions.scenes(), afflicted = Mind.of(src), tip = Wallet.tip(src) }
+    return { config = Store.public(), scenes = Sessions.scenes(src), afflicted = Mind.of(src), tip = Wallet.tip(src) }
 end)
 
 RegisterNetEvent('cr_graverobbing:server:tool', function(token, inHand)

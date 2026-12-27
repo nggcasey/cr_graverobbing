@@ -1,7 +1,7 @@
 --[[
-    The part everyone sees: tools in hands, dug-up graves, coffins, dirt and light.
-    The server broadcasts plain numbers and each client builds its own props from
-    them, so no networked objects are created and entity lockdown can stay on.
+    The part everyone nearby sees: tools in hands, dug-up graves, coffins, bodies, dirt and light.
+    The server sends plain numbers to players close by and each client builds its own props
+    from them, so no networked objects are created and entity lockdown can stay on.
 ]]
 local assets = require 'config.client'
 local FX = require 'client.fx'
@@ -120,11 +120,14 @@ end
 
 local wanted = {} ---@type table<number, string>
 
-AddStateBagChangeHandler('graveTool', nil, function(bag, _, value)
-    local serverId = tonumber(bag:match('^player:(%d+)$'))
-    if not serverId then return end
-    wanted[serverId] = type(value) == 'string' and TOOLS[value] and value or nil
-end)
+---Works out who should be holding what, from the graves this client knows about.
+local function readTools()
+    wanted = {}
+    for _, scene in pairs(Scene.list) do
+        local data = scene.data
+        if data.owner and TOOLS[data.tool] then wanted[data.owner] = data.tool end
+    end
+end
 
 CreateThread(function()
     while true do
@@ -327,6 +330,7 @@ local function update(id, data)
         if scene then
             clear(scene)
             Scene.list[id] = nil
+            readTools()
         end
         return
     end
@@ -335,6 +339,7 @@ local function update(id, data)
         Scene.list[id] = scene
     end
     scene.data, scene.dirty = data, true
+    readTools()
 end
 
 RegisterNetEvent('cr_graverobbing:client:scene', update)

@@ -40,11 +40,13 @@ local handlers = {
         })
     end,
     ['cd_dispatch'] = function(data)
-        TriggerClientEvent('cd_dispatch:AddNotification', -1, {
+        local alert = {
             job_table = { 'police' }, coords = data.coords, title = ('%s - %s'):format(data.code, data.title), message = data.message,
             flash = 0, unique_id = tostring(math.random(1000000, 9999999)), sound = 1,
             blip = { sprite = 310, scale = 1.0, colour = 1, flashes = false, text = data.title, time = math.ceil(data.seconds / 60), radius = data.radius },
-        })
+        }
+        local _, officers = Police.onDuty()
+        for i = 1, #officers do TriggerClientEvent('cd_dispatch:AddNotification', officers[i], alert) end
     end,
     ['qs-dispatch'] = function(data)
         TriggerEvent('qs-dispatch:server:CreateDispatchCall', {

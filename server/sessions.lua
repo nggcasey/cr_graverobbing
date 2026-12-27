@@ -17,18 +17,20 @@ local Police = require 'server.police'
 local Mind = require 'server.mind'
 local Afterlife = require 'server.afterlife'
 local Wallet = require 'server.wallet'
+local Nearby = require 'server.nearby'
 
 local Sessions = {}
 
 local active = {}    ---@type table<number, table> by player
 local resting = {}   ---@type table[] graves on cooldown: { x, y, z, untilTime }
-local scenes = {}    ---@type table<string, table> dug-up graves everyone can see
+local scenes = {}    ---@type table<string, table> dug-up graves, shown to whoever is close
 local readyAt = {}   ---@type table<string, number> citizenid -> os.time
 local history = {}   ---@type table<string, number[]> citizenid -> opened coffins in the last hour
 local serial = 0
 
 local SAME_GRAVE = 1.2        -- two claims closer than this are the same grave
 local SCENE_LINGER = 600      -- seconds an opened grave stays visible
+local SEE, FORGET = 100.0, 130.0 -- metres; clients build the props at 60
 local IDLE_LIMIT = 480        -- seconds before a forgotten session is closed
 local LEASH = 110.0           -- running from a zombie is fine, driving home is not
 local OPEN_MS = 3000          -- fastest a coffin can be broken open
@@ -82,30 +84,41 @@ local function hasItem(src, item)
     return item == '' or (exports.ox_inventory:GetItemCount(src, item) or 0) > 0
 end
 
-local function setTool(src, tool)
-    if GetPlayerName(src) then Player(src).state:set('graveTool', tool or false, true) end
+---What a client needs to build the grave and put the tool in the digger's hands.
+local function described(scene)
+    return {
+        id = scene.id, x = scene.x, y = scene.y, z = scene.z, heading = scene.heading,
+        progress = scene.progress, opened = scene.opened, body = scene.body, tool = scene.tool, owner = scene.tool and scene.owner or nil,
+    }
 end
 
 local function sendScene(scene)
-    TriggerClientEvent('cr_graverobbing:client:scene', -1, scene.id, {
-        id = scene.id, x = scene.x, y = scene.y, z = scene.z, heading = scene.heading,
-        progress = scene.progress, opened = scene.opened, digging = scene.digging, body = scene.body,
-    })
+    Nearby.send(scene.nearby, 'cr_graverobbing:client:scene', scene.id, described(scene))
+end
+
+local function addScene(scene)
+    scenes[scene.id] = scene
+    scene.nearby = {
+        x = scene.x, y = scene.y, z = scene.z, see = SEE, forget = FORGET, keep = scene.owner,
+        arrive = function(id) TriggerClientEvent('cr_graverobbing:client:scene', id, scene.id, described(scene)) end,
+        depart = function(id) TriggerClientEvent('cr_graverobbing:client:scene', id, scene.id, nil) end,
+    }
+    Nearby.add(scene.nearby)
 end
 
 local function dropScene(id)
-    if not scenes[id] then return end
+    local scene = scenes[id]
+    if not scene then return end
     scenes[id] = nil
-    TriggerClientEvent('cr_graverobbing:client:scene', -1, id, nil)
+    Nearby.remove(scene.nearby)
+    Nearby.send(scene.nearby, 'cr_graverobbing:client:scene', id, nil)
 end
 
-function Sessions.scenes()
-    local list = {}
+---The graves close to a player whose game just loaded.
+function Sessions.scenes(src)
+    local list, close = {}, Nearby.greet(src)
     for _, scene in pairs(scenes) do
-        list[#list + 1] = {
-            id = scene.id, x = scene.x, y = scene.y, z = scene.z, heading = scene.heading,
-            progress = scene.progress, opened = scene.opened, digging = scene.digging, body = scene.body,
-        }
+        if close(scene.nearby) then list[#list + 1] = described(scene) end
     end
     return list
 end
@@ -202,10 +215,9 @@ local function close(src, reason)
     local session = active[src]
     if not session then return end
     active[src] = nil
-    setTool(src, nil)
 
     local scene = session.scene
-    scene.digging = false
+    scene.tool, scene.nearby.keep = nil, nil
 
     if scene.opened then
         sendScene(scene)
@@ -309,7 +321,7 @@ function Sessions.start(src, request)
     serial = serial + 1
     local scene = {
         id = ('g%d'):format(serial), x = grave.x + dx * 1.35, y = grave.y + dy * 1.35, z = pos.z,
-        heading = math.deg(math.atan(dx, -dy)) % 360, progress = 0.0, opened = false, digging = true,
+        heading = math.deg(math.atan(dx, -dy)) % 360, progress = 0.0, opened = false, tool = 'shovel', owner = src,
     }
 
     local session = {
@@ -319,11 +331,9 @@ function Sessions.start(src, request)
     }
     touch(session)
     active[src] = session
-    scenes[scene.id] = scene
+    addScene(scene)
 
     readyAt[cid] = now + 10 -- stops start/cancel spam; the real cooldown begins when the coffin opens
-    setTool(src, 'shovel')
-    sendScene(scene)
     maybeAlert(session, police.startChance, 'start')
 
     return { token = session.token, scene = scene.id, x = scene.x, y = scene.y, z = scene.z, heading = scene.heading,
@@ -359,7 +369,8 @@ function Sessions.scoop(src, token, clean)
     local finished = session.done >= general.scoops
     if finished then
         session.stage = 'open'
-        setTool(src, general.crowbarItem ~= '' and 'crowbar' or 'shovel')
+        session.scene.tool = general.crowbarItem ~= '' and 'crowbar' or 'shovel'
+        sendScene(session.scene)
     end
 
     return {
@@ -414,8 +425,7 @@ function Sessions.open(src, token)
 
     local now = os.time()
     session.stage = 'search'
-    session.scene.opened = true
-    setTool(src, nil)
+    session.scene.opened, session.scene.tool = true, nil
 
     resting[#resting + 1] = { x = session.grave.x, y = session.grave.y, z = session.grave.z, untilTime = now + general.graveCooldown * 60 }
     readyAt[session.cid] = now + general.playerCooldown
@@ -574,8 +584,8 @@ function Sessions.tool(src, token, inHand)
     local tool
     if inHand == true and session.stage == 'scoop' then tool = 'shovel' end
     if inHand == true and session.stage == 'open' then tool = Store.settings.general.crowbarItem ~= '' and 'crowbar' or 'shovel' end
-    setTool(src, tool)
-    session.scene.digging = tool ~= nil
+    if session.scene.tool == tool then return end
+    session.scene.tool = tool
     sendScene(session.scene)
 end
 
