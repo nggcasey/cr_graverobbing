@@ -24,6 +24,8 @@ local resting = {}   ---@type table[] graves on cooldown: { x, y, z, untilTime }
 local scenes = {}    ---@type table<string, table> dug-up graves everyone can see
 local readyAt = {}   ---@type table<string, number> citizenid -> os.time
 local history = {}   ---@type table<string, number[]> citizenid -> opened coffins in the last hour
+local offers = {}    ---@type table<string, number> citizenid -> until when the Vinewood Zombie can be paid
+local tips = {}      ---@type table<string, table> citizenid -> the grave he told them about, or { any = true }
 local serial = 0
 
 local SAME_GRAVE = 1.2        -- two claims closer than this are the same grave
@@ -155,6 +157,64 @@ local function resolveGrave(src, request)
     return { x = x, y = y, z = z }
 end
 
+---The grave a player was told about, if any.
+function Sessions.tip(src)
+    local player = exports.qbx_core:GetPlayer(src)
+    return player and tips[player.PlayerData.citizenid] or nil
+end
+
+---Chooses a grave for the tip. The client says which headstones it can see; anything the server
+---would not let them dig is ignored. With nothing usable, the next coffin they open is the one.
+local function chooseTip(src, spots)
+    local usable = {}
+    for i = 1, type(spots) == 'table' and math.min(#spots, 12) or 0 do
+        local grave = resolveGrave(src, { coords = spots[i] })
+        if grave and distanceTo(src, grave) < 300.0 and not graveBusy(grave.x, grave.y, grave.z) then
+            local taken = false
+            for _, tip in pairs(tips) do taken = taken or (tip.x ~= nil and near(tip, grave.x, grave.y, grave.z)) end
+            if not taken then usable[#usable + 1] = grave end
+        end
+    end
+    return usable[1] and usable[math.random(#usable)] or { any = true }
+end
+
+---Paying the Vinewood Zombie. Only counts when he really turned up; admins can also use the panel preview.
+function Sessions.therapy(src, spots)
+    local player = exports.qbx_core:GetPlayer(src)
+    if not player or not Store.ready then return { error = 'not_loaded' } end
+    local cid = player.PlayerData.citizenid
+    local offer = offers[cid]
+    if (offer or 0) < os.time() and not IsPlayerAceAllowed(src, 'command.' .. config.adminCommand) then
+        return { error = 'bad_request' }
+    end
+
+    offers[cid] = nil -- before the money, so one visit cannot be paid twice
+    if not exports.qbx_core:RemoveMoney(src, 'cash', 20, 'vinewood-zombie-therapy') then
+        offers[cid] = offer
+        return { error = 'broke' }
+    end
+    tips[cid] = nil
+    tips[cid] = chooseTip(src, spots)
+    return { tip = tips[cid] }
+end
+
+---Called when a coffin opens. Pays out a tip, and moves it on for anyone who was beaten to theirs.
+local function spendTips(src, session)
+    local grave, mine = session.grave, tips[session.cid]
+    if mine and (mine.any or near(mine, grave.x, grave.y, grave.z)) then
+        tips[session.cid] = nil
+        session.prize = true
+        TriggerClientEvent('cr_graverobbing:client:tip', src, nil, 'found')
+    end
+    for cid, tip in pairs(tips) do
+        if tip.x and near(tip, grave.x, grave.y, grave.z) then
+            tips[cid] = { any = true }
+            local owner = exports.qbx_core:GetPlayerByCitizenId(cid)
+            if owner then TriggerClientEvent('cr_graverobbing:client:tip', owner.PlayerData.source, tips[cid], 'moved') end
+        end
+    end
+end
+
 local function touch(session)
     session.lastAt = GetGameTimer()
     session.seenAt = os.time()
@@ -188,6 +248,7 @@ local function rollScare(session, percent, kind)
     if not pick then return end
     session.majors = session.majors + 1
     session.played[pick] = true
+    if pick == 'actor' then offers[session.cid] = os.time() + 300 end
 
     if pick == 'zombies' then
         return pick, math.random(s.zombieMin, s.zombieMax)
@@ -420,6 +481,7 @@ function Sessions.open(src, token)
     history[session.cid] = history[session.cid] or {}
     table.insert(history[session.cid], now)
 
+    spendTips(src, session)
     sendScene(session.scene)
     local broke = wearShovel(src, general.shovelItem, general.shovelWear)
     maybeAlert(session, police.openChance, 'open')
@@ -438,7 +500,12 @@ function Sessions.search(src, token)
     session.searches = session.searches + 1
     touch(session)
 
-    local found, best, dropped = handOut(src, session, Loot.roll(session.searches), ('search %d'):format(session.searches))
+    local items = Loot.roll(session.searches)
+    if session.prize then
+        session.prize = nil
+        for _, item in ipairs(Loot.prize()) do items[#items + 1] = item end
+    end
+    local found, best, dropped = handOut(src, session, items, ('search %d'):format(session.searches))
 
     if session.searches > 1 then maybeAlert(session, Store.settings.police.greedChance, 'greed') end
 

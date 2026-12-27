@@ -5,7 +5,7 @@ use_experimental_fxv2_oal 'yes'
 
 name 'cr_graverobbing'
 description 'Immersive grave robbing for Qbox, with things that do not want to be robbed'
-version '1.3.4'
+version '1.4.0'
 
 ox_lib 'locale'
 

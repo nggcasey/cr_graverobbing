@@ -82,4 +82,42 @@ function Detect.savedNear(coords, range)
     return best
 end
 
+---Finds real graves around the player, a few probes per frame. Only saved graves and known headstones count.
+---@return vector3[] at most 12
+function Detect.scan()
+    local origin = GetEntityCoords(cache.ped)
+    local cemetery = Detect.cemeteryAt(origin)
+    local found = {}
+    if not cemetery then return found end
+
+    local function add(grave)
+        if not grave or #found >= 12 or Detect.cemeteryAt(grave) ~= cemetery then return end
+        if #(grave - origin) < 9.0 then return end -- not the one being dug up right now
+        for i = 1, #found do
+            if #(found[i] - grave) < 1.5 then return end
+        end
+        found[#found + 1] = grave
+    end
+
+    for _, saved in ipairs(State.config.graves or {}) do
+        if #found >= 4 then break end
+        add(vec3(saved.x, saved.y, saved.z))
+    end
+
+    for i = 1, 320 do
+        if #found >= 12 then break end
+        local angle, distance = math.random() * 2 * math.pi, 10.0 + math.random() * 60.0
+        local x, y = origin.x + math.cos(angle) * distance, origin.y + math.sin(angle) * distance
+        local grounded, z = GetGroundZFor_3dCoord(x, y, origin.z + 8.0, false)
+        if grounded then
+            local turn = math.random() * 2 * math.pi
+            local from = vec3(x, y, z + 0.4)
+            local hit, point, _, entity = probe(from, from + vec3(math.cos(turn) * 10.0, math.sin(turn) * 10.0, 0.0))
+            if hit then add(Detect.fromEntity(entity, point)) end
+        end
+        if i % 8 == 0 then Wait(0) end
+    end
+    return found
+end
+
 return Detect

@@ -6,6 +6,7 @@ local Scene = require 'client.scene'
 local Detect = require 'client.detect'
 local Scares = require 'client.scares'
 local Mind = require 'client.mind'
+local Insight = require 'client.insight'
 require 'client.crucifix'
 require 'client.admin'
 
@@ -881,6 +882,7 @@ local function sync()
         applyConfig(data.config)
         Scene.load(data.scenes)
         Mind.set(data.afflicted)
+        Insight.set(data.tip)
     end
 end
 
@@ -888,6 +890,7 @@ RegisterNetEvent('QBCore:Client:OnPlayerLoaded', sync)
 RegisterNetEvent('QBCore:Client:OnPlayerUnload', function()
     if State.session then endSession() end
     Mind.set(false)
+    Insight.set(nil)
 end)
 
 CreateThread(function()

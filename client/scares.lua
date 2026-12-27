@@ -9,6 +9,7 @@ local assets = require 'config.client'
 local FX = require 'client.fx'
 local Scene = require 'client.scene'
 local State = require 'client.state'
+local Insight = require 'client.insight'
 
 local Scares = {}
 
@@ -797,16 +798,14 @@ local SESSIONS = {
 
 local REPLIES = {
     refuse = {
-        { 'GENERIC_INSULT_HIGH' },
-        { 'GENERIC_INSULT_MED' },
-        { 'PBZB_AHAC1', 'PBZB_AHAC2' }, -- "I am a very sad and lonely man named... Graham."
-        { 'PBZB_ARBE' }, -- "Oh... I'm sorry about that."
+        { 'GENERIC_INSULT_MED', 'GENERIC_INSULT_HIGH' },
+        { 'GENERIC_INTERRUPT_HIGH', 'GENERIC_INSULT_HIGH' },
+        { 'PBZB_ARAH', 'GENERIC_INSULT_HIGH' }, -- "Pfft. Okay."
     },
-    broke = { { 'PBZB_AHAB2' } }, -- "I won't give it to charity. I am a charity."
+    broke = { { 'PBZB_AHAB2', 'GENERIC_INSULT_MED' } }, -- "I won't give it to charity. I am a charity."
     ignore = {
-        { 'GENERIC_WHATEVER' },
-        { 'GENERIC_INTERRUPT_ANNOYED' },
-        { 'PBZB_ARAH' }, -- "Pfft. Okay."
+        { 'GENERIC_WHATEVER', 'GENERIC_INSULT_MED' },
+        { 'GENERIC_INTERRUPT_ANNOYED', 'GENERIC_INSULT_MED' },
     },
 }
 
@@ -899,25 +898,33 @@ local function meetActor(actor, spot, heading)
     FX.say('GENERIC_SHOCKED_HIGH', nil, true)
     Wait(1500)
 
-    local answered = false
+    local answered, spots = false, nil
+    CreateThread(function() spots = Insight.candidates() end)
     CreateThread(function() FX.zombieSay(actor, 'GENERIC_HOWS_IT_GOING', function() return answered end) end)
     local choice = answer(actor)
     answered = true
     Wait(100) -- lets the offer stop before the reply starts
     if choice == 'pay' then
-        local reply = lib.callback.await('cr_graverobbing:therapy', false)
-        if not reply or reply.error then choice = 'broke' end
+        local limit = GetGameTimer() + 3000
+        while not spots and GetGameTimer() < limit do Wait(0) end
+        local reply = lib.callback.await('cr_graverobbing:therapy', false, spots or {})
+        if reply and reply.tip then
+            if DoesEntityExist(actor) then therapy(actor) end
+            return Insight.reveal(reply.tip) -- paid for, so it arrives even if they walked off
+        end
+        if not reply or reply.error ~= 'broke' then return end
+        choice = 'broke'
     end
-    if not DoesEntityExist(actor) then return end
 
-    if choice == 'pay' then
-        therapy(actor)
-    else
+    if DoesEntityExist(actor) then
         TaskTurnPedToFaceEntity(actor, cache.ped, 800)
         local replies = REPLIES[choice]
         speak(actor, replies[math.random(#replies)], function() return not DoesEntityExist(actor) end)
         Wait(500)
     end
+    if State.threat or dead() then return end
+    FX.sound('whisper_2', { volume = 0.6 })
+    FX.subtitle(locale(choice == 'broke' and 'regret_broke' or 'regret_' .. math.random(3)), 8000)
 end
 
 function major.actor(ctx)

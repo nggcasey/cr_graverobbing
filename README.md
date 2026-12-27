@@ -60,7 +60,7 @@ Remove the old folder, change `ensure graverobbing` to `ensure cr_graverobbing`,
 - **Searching:** hold E. After each search you can walk away or go deeper. Going deeper means better loot, more dread and more chance of a witness.
 - If something attacks, you are free to fight or run. Come back to the grave afterwards and carry on.
 - **Zombies** run from a silver crucifix. Use it from the inventory and face them until they fall apart. Players are only given hints about this, and the hints stop once they have done it.
-- Now and then what climbs out is only the Vinewood Zombie, who offers to listen to your problems for $20 in cash. He answers with his own recorded lines from the game, without subtitles.
+- Now and then what climbs out is only the Vinewood Zombie, who offers to listen to your problems for $20 in cash. He answers with his own recorded lines from the game, without subtitles. Paying him puts a nearby grave in the robber's head, marked on their map and faintly lit, which always holds something rare and sometimes a relic. If someone else opens it first, the tip moves to the next coffin they open. Refusing gets them insulted, and a hint that they missed out.
 - Ghosts cannot be shot. Hold a flashlight beam on them, or outrun them.
 
 ## Admin panel: `/graveadmin`

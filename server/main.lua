@@ -26,7 +26,7 @@ register('selfie', 5000, 3, Sessions.selfie)
 
 register('sync', 10000, 4, function(src)
     while not Store.ready do Wait(100) end
-    return { config = Store.public(), scenes = Sessions.scenes(), afflicted = Mind.of(src) }
+    return { config = Store.public(), scenes = Sessions.scenes(), afflicted = Mind.of(src), tip = Sessions.tip(src) }
 end)
 
 RegisterNetEvent('cr_graverobbing:server:tool', function(token, inHand)
@@ -35,11 +35,7 @@ RegisterNetEvent('cr_graverobbing:server:tool', function(token, inHand)
     Sessions.tool(src, token, inHand)
 end)
 
----The Vinewood Zombie's fee. It only ever takes money, so there is nothing here to exploit.
-register('therapy', 10000, 2, function(src)
-    if exports.qbx_core:RemoveMoney(src, 'cash', 20, 'vinewood-zombie-therapy') then return {} end
-    return { error = 'broke' }
-end)
+register('therapy', 10000, 2, Sessions.therapy)
 
 RegisterNetEvent('cr_graverobbing:server:banished', function()
     local src = source

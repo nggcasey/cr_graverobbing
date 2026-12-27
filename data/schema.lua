@@ -115,6 +115,7 @@ return {
             { key = 'rollsMin', type = 'int', min = 1, max = 10, default = 1, label = 'Fewest finds per search' },
             { key = 'rollsMax', type = 'int', min = 1, max = 10, default = 2, label = 'Most finds per search' },
             { key = 'greedBonus', type = 'int', min = 0, max = 500, default = 60, unit = '%', label = 'Greed bonus', help = 'Extra weight for rare and legendary items on every search after the first.' },
+            { key = 'tipRelic', type = 'int', min = 0, max = 100, default = 35, unit = '%', label = 'Vinewood Zombie\'s tip holds a relic', help = 'Paying him reveals a grave that always holds something rare. This is the chance of a legendary item as well.' },
         },
     },
 }
