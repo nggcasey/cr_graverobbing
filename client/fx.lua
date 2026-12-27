@@ -223,22 +223,56 @@ function FX.say(line, params, force)
     PlayPedAmbientSpeechWithVoiceNative(ped, line, voice, params or 'SPEECH_PARAMS_FORCE_NORMAL_CLEAR', false)
 end
 
----Lines recorded for the Vinewood Zombie, spoken by any ped.
----@param line string|string[] with a list, the first one the actor really recorded is used
-function FX.zombieSay(ped, line, params)
-    if type(line) == 'table' then
-        local options = line
-        line = options[#options]
-        SetAmbientVoiceName(ped, 'ZOMBIE')
-        for i = 1, #options do
-            local exists = DoesContextExistForThisPed(ped, options[i], false)
-            if exists and exists ~= 0 then
-                line = options[i]
-                break
-            end
-        end
+local function yes(value)
+    return value and value ~= 0
+end
+
+---Waits for a ped to start speaking, then to finish.
+---@param stop? fun(): boolean gives up as soon as this is true
+---@return boolean heard
+local function listen(ped, talking, stop)
+    local limit = GetGameTimer() + 1200
+    while not talking() do
+        if GetGameTimer() > limit or not DoesEntityExist(ped) then return false end
+        Wait(0)
     end
-    PlayPedAmbientSpeechWithVoiceNative(ped, line, 'ZOMBIE', params or 'SPEECH_PARAMS_FORCE_SHOUTED', false)
+    limit = GetGameTimer() + 15000
+    while DoesEntityExist(ped) and talking() and GetGameTimer() < limit do
+        if stop and stop() then break end
+        Wait(0)
+    end
+    return true
+end
+
+---Plays one of the Vinewood Zombie's own recordings and waits for it to end.
+---PBZB_* are his street monologues, anything else is his everyday chatter.
+---@param line string
+---@param stop? fun(): boolean
+---@return boolean heard
+function FX.zombieSay(ped, line, stop)
+    local scripted = line:sub(1, 5) == 'PBZB_'
+    StopCurrentPlayingSpeech(ped)
+    Wait(50)
+    PlayPedAmbientSpeechWithVoiceNative(ped, line, scripted and 'PBZB' or 'ZOMBIE', 'SPEECH_PARAMS_FORCE_SHOUTED', false)
+    if listen(ped, function() return yes(IsAnySpeechPlaying(ped)) end, stop) then return true end
+
+    -- the way the game itself plays the monologues, with its subtitles switched off
+    if scripted and DoesEntityExist(ped) and not yes(IsScriptedConversationOngoing()) then
+        StopCurrentPlayingSpeech(ped)
+        CreateNewScriptedConversation()
+        AddPedToConversation(3, ped, 'ZOMBIE')
+        AddLineToConversation(3, line, line, 9, 1, false, false, false, false, 0, false, false, false)
+        StartScriptConversation(false, false, false, false)
+        local heard = listen(ped, function() return yes(IsScriptedConversationOngoing()) end, stop)
+        StopScriptedConversation(false)
+        if heard then return true end
+    end
+    lib.print.warn(('the Vinewood Zombie line %s did not play'):format(line))
+    return false
+end
+
+function FX.zombieHush(ped)
+    if DoesEntityExist(ped) then StopCurrentPlayingSpeech(ped) end
 end
 
 --------------------------------------------------------------------------------

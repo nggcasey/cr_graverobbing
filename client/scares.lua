@@ -770,10 +770,44 @@ end
 -- The Vinewood Zombie
 --------------------------------------------------------------------------------
 
-local MONOLOGUE = {
-    { 6, 'iamthevinewoodzombie', { 'a', 'b', 'c' } },
-    { 5, 'brainsitsbrains', { 'a', 'b', 'c' } },
-    { 4, 'iamtheundead', { 'a', 'b', 'c' } },
+-- His real recordings. The clip names are the game's, the words are what he says in them.
+local SESSIONS = {
+    { -- "I hate myself at a level you cannot even possibly come close to understanding."
+        act = 1, clip = 'iamundead', parts = 9,
+        lines = { 'PBZB_AAAA1', 'PBZB_AAAA3', 'PBZB_AAAA6', 'PBZB_AAAA4', 'PBZB_AAAB1', 'PBZB_AAAB2' },
+    },
+    { -- his mother rings: "Of course it's a job, I get paid, don't I?"
+        act = 4, clip = 'iamtheundead', parts = 14, phone = true,
+        lines = { 'PBZB_ADAA1', 'PBZB_ADAE', 'PBZB_ADAA2', 'PBZB_ADAA3', 'PBZB_ADAF', 'PBZB_ADAG', 'PBZB_ADAA4', 'PBZB_ADAB',
+            'PBZB_ADAC1', 'PBZB_ADAC2', 'PBZB_ADAH', 'PBZB_ADAD', 'PBZB_ADAI' },
+    },
+    { -- the philosophy degree: "...because I didn't go to law school."
+        act = 5, clip = 'brainsitsbrains', parts = 8,
+        lines = { 'PBZB_AEAA1', 'PBZB_AEAA2', 'PBZB_AEAB', 'PBZB_AEAC1', 'PBZB_AEAD', 'PBZB_AEAE' },
+    },
+    { -- "I serve no purpose. I eat brains and I have none."
+        act = 3, clip = 'careful', parts = 7,
+        lines = { 'PBZB_ACAA1', 'PBZB_ACAA2', 'PBZB_ACAB1', 'PBZB_AHAC1', 'PBZB_AHAC2' },
+    },
+    { -- "I'm riddled with self doubt and I still think I'm better than everyone!"
+        act = 8, clip = 'whosayscosplayisa', parts = 7,
+        lines = { 'PBZB_ANAI', 'PBZB_ANAN', 'PBZB_ANAJ' },
+    },
+}
+
+local REPLIES = {
+    refuse = {
+        { 'GENERIC_INSULT_HIGH' },
+        { 'GENERIC_INSULT_MED' },
+        { 'PBZB_AHAC1', 'PBZB_AHAC2' }, -- "I am a very sad and lonely man named... Graham."
+        { 'PBZB_ARBE' }, -- "Oh... I'm sorry about that."
+    },
+    broke = { { 'PBZB_AHAB2' } }, -- "I won't give it to charity. I am a charity."
+    ignore = {
+        { 'GENERIC_WHATEVER' },
+        { 'GENERIC_INTERRUPT_ANNOYED' },
+        { 'PBZB_ARAH' }, -- "Pfft. Okay."
+    },
 }
 
 local KEY_PAY, KEY_REFUSE = 38, 47 -- INPUT_PICKUP, INPUT_DETONATE
@@ -793,21 +827,60 @@ local function answer(actor)
     return 'ignore'
 end
 
----Twenty dollars of therapy: he performs the whole time he is supposed to be listening.
-local function therapy(actor)
-    FX.zombieSay(actor, { 'GENERIC_THANKS', 'GENERIC_HI' })
-    local topic, act = math.random(3), MONOLOGUE[math.random(#MONOLOGUE)]
-    for i, part in ipairs(act[3]) do
-        if not DoesEntityExist(actor) then return end
-        local dict = ('special_ped@zombie@monologue_%d@monologue_%d%s'):format(act[1], act[1], part)
-        local clip = ('%s_%d'):format(act[2], i - 1)
-        FX.anim(actor, dict, clip, 0)
-        FX.subtitle(locale(('actor_paid_%d_%d'):format(topic, i)), 5000)
-        Wait(math.max(4500, math.min(7000, math.floor(GetAnimDuration(dict, clip) * 1000))))
+---@return fun(): boolean true once there is nobody left to talk to
+local function lostAudience(actor)
+    return function()
+        return State.threat or dead() or not DoesEntityExist(actor)
+            or #(GetEntityCoords(cache.ped) - GetEntityCoords(actor)) > 12.0
     end
-    FX.zombieSay(actor, { 'GENERIC_BYE', 'GENERIC_WHATEVER' })
-    FX.subtitle(locale('actor_paid_end'), 4500)
-    Wait(3500)
+end
+
+local function speak(actor, lines, stop)
+    for i = 1, #lines do
+        if stop() then return end
+        FX.zombieSay(actor, lines[i], stop)
+    end
+end
+
+---The gestures recorded for a monologue, one after the other, until `done()`.
+local function perform(actor, session, done)
+    local phone
+    for i = 0, session.parts - 1 do
+        if done() then break end
+        local dict = ('special_ped@zombie@monologue_%d@monologue_%d%s'):format(session.act, session.act, string.char(97 + i))
+        local clip = ('%s_%d'):format(session.clip, i)
+        if FX.anim(actor, dict, clip, 0) then
+            local start, length = GetGameTimer(), GetAnimDuration(dict, clip) * 1000
+            while GetGameTimer() - start < length and not done() do
+                local at = (GetGameTimer() - start) / length
+                -- he takes the call and hangs up at the same moments as on the boulevard
+                if session.phone and not phone and i == 3 and at >= 0.773 then
+                    phone = FX.object(`prop_npc_phone`, GetEntityCoords(actor))
+                    if phone then
+                        AttachEntityToEntity(phone, actor, GetPedBoneIndex(actor, 28422), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, false, false, false, 2, true)
+                    end
+                elseif phone and i == 12 and at >= 0.116 then
+                    FX.delete(phone)
+                    phone = nil
+                end
+                Wait(0)
+            end
+        end
+    end
+    FX.delete(phone)
+end
+
+---Twenty dollars of therapy: he only ever talks about himself.
+local function therapy(actor)
+    local lost, over = lostAudience(actor), false
+    FX.zombieSay(actor, 'PBZB_AQAF', lost) -- "Thank you."
+    local session = SESSIONS[math.random(#SESSIONS)]
+    CreateThread(function()
+        perform(actor, session, function() return over or lost() end)
+    end)
+    speak(actor, session.lines, lost)
+    over = true
+    FX.zombieHush(actor)
 end
 
 ---Everyone braces for an attack. It is an actor, and he has a side business.
@@ -823,14 +896,14 @@ local function meetActor(actor, spot, heading)
     FX.music(false)
 
     FX.zombieSay(actor, 'GENERIC_HI')
-    FX.subtitle(locale('actor_1'), 4000)
-    Wait(2500)
     FX.say('GENERIC_SHOCKED_HIGH', nil, true)
     Wait(1500)
 
-    FX.zombieSay(actor, 'GENERIC_HOWS_IT_GOING')
-    FX.subtitle(locale('actor_offer'), 6000)
+    local answered = false
+    CreateThread(function() FX.zombieSay(actor, 'GENERIC_HOWS_IT_GOING', function() return answered end) end)
     local choice = answer(actor)
+    answered = true
+    Wait(100) -- lets the offer stop before the reply starts
     if choice == 'pay' then
         local reply = lib.callback.await('cr_graverobbing:therapy', false)
         if not reply or reply.error then choice = 'broke' end
@@ -841,11 +914,10 @@ local function meetActor(actor, spot, heading)
         therapy(actor)
     else
         TaskTurnPedToFaceEntity(actor, cache.ped, 800)
-        FX.zombieSay(actor, choice == 'ignore' and 'GENERIC_WHATEVER' or { 'GENERIC_INSULT_HIGH', 'GENERIC_INSULT_MED', 'GENERIC_WHATEVER' })
-        FX.subtitle(locale(choice == 'refuse' and 'actor_refuse_' .. math.random(3) or 'actor_' .. choice), 5000)
-        Wait(4500)
+        local replies = REPLIES[choice]
+        speak(actor, replies[math.random(#replies)], function() return not DoesEntityExist(actor) end)
+        Wait(500)
     end
-    if not State.threat then FX.subtitle(locale('actor_2'), 4000) end
 end
 
 function major.actor(ctx)
