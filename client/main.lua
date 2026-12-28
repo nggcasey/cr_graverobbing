@@ -647,7 +647,9 @@ local function approachBody(away)
     local way
     x, y, way = Selfie.spot(body, x, y)
     way = way or -right
-    return walkTo(x, y, at.z, vec3(x + way.x * 5.0, y + way.y * 5.0, at.z)) < 2.0
+    if walkTo(x, y, at.z, vec3(x + way.x * 5.0, y + way.y * 5.0, at.z)) >= 2.0 then return false end
+    Selfie.settle(x, y, way)
+    return true
 end
 
 local function friskBody()

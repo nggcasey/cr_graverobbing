@@ -53,9 +53,10 @@ local function pose(ped)
 end
 
 -- Tried in this order, until one of them really has the player flat on their back.
+-- The first is the only one known where the face looks up. In the others it is turned away from the camera.
 local LYING = {
-    male = { { 'amb@world_human_sunbathe@male@back@base', 'base' }, { 'dead', 'dead_a' } },
-    female = { { 'amb@world_human_sunbathe@female@back@base', 'base' }, { 'dead', 'dead_a' } },
+    male = { { 'anim@gangops@morgue@table@', 'body_search' }, { 'amb@world_human_sunbathe@male@back@base', 'base' }, { 'dead', 'dead_a' } },
+    female = { { 'anim@gangops@morgue@table@', 'body_search' }, { 'amb@world_human_sunbathe@female@back@base', 'base' }, { 'dead', 'dead_a' } },
 }
 
 local function playing(ped, clip)
@@ -115,10 +116,9 @@ end
 
 ---Lies down next to the body, on their back, head next to head. The screen is dark meanwhile.
 ---@param from vector3 the side the player comes from, so they do not end up inside the coffin or on the body
----@param first? table a clip to try before the usual ones
 ---@return vector3? along from the hips to the head, or nil when they could not lie down
 ---@return table? clip
-local function lieDown(ped, body, from, first)
+local function lieDown(ped, body, from)
     local along = lies(body)
     if not along then return end
 
@@ -138,9 +138,7 @@ local function lieDown(ped, body, from, first)
     hold(300)
     FreezeEntityPosition(ped, true)
 
-    local clips = { first }
-    for _, clip in ipairs(IsPedMale(ped) and LYING.male or LYING.female) do clips[#clips + 1] = clip end
-    for _, clip in ipairs(clips) do
+    for _, clip in ipairs(IsPedMale(ped) and LYING.male or LYING.female) do
         ClearPedTasksImmediately(ped)
         SetEntityCoordsNoOffset(ped, from.x, from.y, from.z, false, false, false)
         play(ped, clip)
@@ -164,17 +162,6 @@ end
 
 ---Whether the hand with the phone is up in front of the face of somebody who lies down.
 local function raised(ped) return bone(ped, HAND).z - bone(ped, HEAD).z > 0.2 end
-
----Lifts the arm with the phone over the face without any clip, until `done` says so.
-local function reach(ped, along, done)
-    CreateThread(function()
-        while not done() do
-            local head = bone(ped, HEAD)
-            SetIkTarget(ped, RIGHT_ARM, 0, -1, head.x - along.x * 0.25, head.y - along.y * 0.25, head.z + 0.55, 0, 250, 250)
-            Wait(0)
-        end
-    end)
-end
 
 ---What the picture shows. Nil when something is in the way, and then the normal view stays.
 ---@param down? vector3 which way they lie
@@ -201,26 +188,52 @@ local function picture(ped, body, down)
     return cam
 end
 
--- What of the player can get in the way of the body behind them: bone and thickness.
-local THICK = { { 31086, 0.15 }, { 24818, 0.24 }, { 11816, 0.2 }, { 58271, 0.12 }, { 51826, 0.12 }, { 63931, 0.09 }, { 36864, 0.09 }, { 28422, 0.1 }, { 28252, 0.08 }, { 45509, 0.09 }, { 61163, 0.09 }, { 18905, 0.12 } }
+-- The player's body, as lines between bones with a thickness, for what it covers in the picture.
+-- Not the arm with the phone: that one is bent for the photo, and the bones do not tell where it goes.
+local SOLID = {
+    { 31086, 31086, 0.15 }, { 39317, 24818, 0.13 }, { 24818, 11816, 0.21 }, { 45509, 40269, 0.12 },
+    { 58271, 63931, 0.12 }, { 51826, 36864, 0.12 }, { 63931, 14201, 0.09 }, { 36864, 52301, 0.09 },
+    { 45509, 61163, 0.08 }, { 61163, 18905, 0.07 }, { 18905, 26612, 0.07 },
+}
+-- The free hand, from the wrist to the tips of the fingers. It may be up for a sign, but not in front of the mouth.
+local FINGERS = { { 18905, 26612, 0.05 }, { 26610, 4090, 0.03 }, { 26611, 4138, 0.03 }, { 26612, 4154, 0.03 }, { 26613, 4170, 0.03 }, { 26614, 4186, 0.03 } }
 local SHOULDER = 40269 -- of the arm with the phone
 local ARM_LENGTH = 0.8 -- metres from there to the lens
+local CORPSE_HEAD = 0.13 -- how much around the head bone has to be free
+
+local function clamp(v) return v < 0.0 and 0.0 or v > 1.0 and 1.0 or v end
 
 ---How far a line of sight stays clear of these parts. Below zero, one of them is in the way.
 local function clearance(from, to, parts)
-    local line, least = to - from, 1.0
-    local size = line.x * line.x + line.y * line.y + line.z * line.z
-    for i = 1, #parts do
-        local off = parts[i].at - from
-        local t = math.max(0.0, math.min(1.0, (off.x * line.x + off.y * line.y + off.z * line.z) / size))
-        least = math.min(least, #(off - line * t) - parts[i].thick)
+    local fx, fy, fz = from.x, from.y, from.z
+    local ax, ay, az = to.x - fx, to.y - fy, to.z - fz
+    local aa, least = ax * ax + ay * ay + az * az, 1.0
+    for i = 1, #parts do -- the shortest distance between two lines that both end somewhere
+        local p = parts[i]
+        local bx, by, bz, rx, ry, rz = p.bx, p.by, p.bz, fx - p.x, fy - p.y, fz - p.z
+        local ab, ar, br = ax * bx + ay * by + az * bz, ax * rx + ay * ry + az * rz, bx * rx + by * ry + bz * rz
+        local under = aa * p.bb - ab * ab
+        local s = under > 1e-6 and clamp((ab * br - ar * p.bb) / under) or 0.0
+        local t = (ab * s + br) / p.bb
+        if t < 0.0 or t > 1.0 then
+            t = clamp(t)
+            s = clamp((ab * t - ar) / aa)
+        end
+        local x, y, z = rx + ax * s - bx * t, ry + ay * s - by * t, rz + az * s - bz * t
+        local free = math.sqrt(x * x + y * y + z * z) - p.thick
+        if free < least then least = free end
     end
     return least
 end
 
+local function part(from, to, thick)
+    local x, y, z = to.x - from.x, to.y - from.y, to.z - from.z
+    return { x = from.x, y = from.y, z = from.z, bx = x, by = y, bz = z, bb = math.max(1e-6, x * x + y * y + z * z), thick = thick }
+end
+
 local function partsOf(ped, list)
     local parts = {}
-    for i = 1, #list do parts[i] = { at = bone(ped, list[i][1]), thick = list[i][2] } end
+    for i = 1, #list do parts[i] = part(bone(ped, list[i][1]), bone(ped, list[i][2]), list[i][3]) end
     return parts
 end
 
@@ -272,7 +285,8 @@ end
 ---@return vector3? eye, vector3? look, number? fov
 local function frame(ped, body, down)
     local face, dead = bone(ped, HEAD) + vec3(0.0, 0.0, 0.03), bone(body, HEAD) + vec3(0.0, 0.0, 0.1)
-    local whole, shoulder = partsOf(ped, THICK), bone(ped, SHOULDER)
+    local whole, shoulder, fingers = partsOf(ped, SOLID), bone(ped, SHOULDER), partsOf(ped, FINGERS)
+    local mouth = (bone(ped, 25260) + bone(ped, 27474)) / 2 - vec3(0.0, 0.0, down and 0.0 or 0.07)
     local chest, hips = bone(body, 24818), bone(body, PELVIS)
     local ahead, looks, theirs, options = GetEntityForwardVector(ped), gaze(ped), gaze(body), {}
 
@@ -281,15 +295,20 @@ local function frame(ped, body, down)
         if arm > ARM_LENGTH then cost = cost + (arm - ARM_LENGTH) * 400.0 end
         local look, fov = bothIn(eye, face, dead)
         if fov > 75.0 then cost = cost + (fov - 75.0) * 5.0 end
+        fov = math.max(45.0, math.min(85.0, fov))
         local clear = clearance(eye, dead, whole)
-        if clear < 0.0 then cost = cost + 400.0 end
-        cost = cost + math.max(0.0, 0.18 - clear) * 500.0 -- all of the face, not half of it
+        if not down then
+            local hand = grip(eye, look, fov, shoulder, dead)
+            cost = cost + math.max(0.0, #(hand - shoulder) - 0.66) * 400.0 -- the hand has to get out of the picture
+            clear = math.min(clear, clearance(eye, dead, { part(shoulder, hand, 0.07) }))
+            cost = cost + math.max(0.0, 0.02 - clearance(eye, mouth, fingers)) * 4000.0
+        end
+        if clear < CORPSE_HEAD then cost = cost + 150.0 + (CORPSE_HEAD - clear) * 1500.0 end -- all of the face, not half of it
         if clearance(eye, chest, whole) < 0.0 then cost = cost + 40.0 end
         if clearance(eye, hips, whole) < 0.0 then cost = cost + 15.0 end
-        if not down then cost = cost + math.max(0.0, #(grip(eye, look, math.max(45.0, math.min(85.0, fov)), shoulder, dead) - shoulder) - 0.66) * 400.0 end -- the hand has to get out of the picture
         if looks and not down then cost = cost + math.max(0.0, angle(looks, eye - face) - 25.0) * 4.0 end
         if theirs and not down then cost = cost + math.max(0.0, angle(theirs, eye - dead) - 50.0) * 1.0 end -- the face of the body, not the back of its head
-        options[#options + 1] = { eye = eye, look = look, fov = math.max(45.0, math.min(85.0, fov)), cost = cost + fov * 0.4 + #(eye - dead) * 15.0 }
+        options[#options + 1] = { eye = eye, look = look, fov = fov, cost = cost + fov * 0.4 + #(eye - dead) * 15.0 }
     end
 
     if down then
@@ -335,10 +354,10 @@ function Selfie.spot(body, x, y)
     local looks, side = gaze(body), vec3(-along.y, along.x, 0.0)
     local turned = looks and looks.x * side.x + looks.y * side.y or 0.0
     if turned < 0.0 then side = -side end
-    local place, low = head + along * 0.5 + side * 0.9, vec3(0.0, 0.0, 0.3)
+    local place, low = head + along * 0.6 + side * 1.2, vec3(0.0, 0.0, 0.3)
     if math.abs(turned) > 0.2 and math.abs(FX.land(place.x, place.y, head.z) - FX.land(head.x, head.y, head.z)) < 0.35
         and open(head + low, place + low, ped) and open(head + high, place + along * 0.4 + high, ped) and open(place + high * 2.0, place + side * 1.0 + high * 2.0, ped) then
-        return place.x, place.y, side
+        return place.x, place.y, side * 0.94 - along * 0.34 -- 20 degrees towards its feet, so both faces are towards the lens
     end
 
     local chest = bone(body, 24818)
@@ -346,6 +365,26 @@ function Selfie.spot(body, x, y)
     local from, to = vec3(x, y, head.z + 0.5), vec3(x + along.x * (past + 0.4), y + along.y * (past + 0.4), head.z + 0.5)
     if not open(from, to, ped) then return x, y end
     return x + along.x * past, y + along.y * past
+end
+
+---Puts the player exactly there, turned to `way`. Walking stops up to a step short, and then the picture is another one.
+function Selfie.settle(x, y, way)
+    local ped = cache.ped
+    local heading = GetHeadingFromVector_2d(way.x, way.y)
+    local function off()
+        local here = GetEntityCoords(ped)
+        return math.sqrt((here.x - x) ^ 2 + (here.y - y) ^ 2), math.abs((heading - GetEntityHeading(ped) + 180.0) % 360.0 - 180.0)
+    end
+    local far, turned = off()
+    if far > 1.5 or far < 0.05 and turned < 4.0 then return end
+    TaskPedSlideToCoord(ped, x, y, GetEntityCoords(ped).z, heading, 700.0)
+    local stop = GetGameTimer() + 1500
+    repeat
+        hold(50)
+        far, turned = off()
+    until far < 0.05 and turned < 4.0 or GetGameTimer() >= stop
+    ClearPedTasks(ped)
+    if turned >= 4.0 then SetEntityHeading(ped, heading) end
 end
 
 ---Gets the player into a pose, with the phone out. Always call the function it returns, also when it did not work out.
@@ -369,7 +408,6 @@ function Selfie.strike(choice, body)
             SetEntityCollision(phone, false, false)
             AttachEntityToEntity(phone, ped, GetPedBoneIndex(ped, HAND), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, true, true, false, true, 1, true)
         end
-        if choice.bare then return end
         if not FX.anim(ped, dict or 'cellphone@self', name or 'selfie', 49) then FX.anim(ped, 'cellphone@self', 'selfie', 49) end
     end
 
@@ -401,9 +439,8 @@ function Selfie.strike(choice, body)
         if cam then DestroyCam(cam, false) end
         cam = lens
         if phone then SetEntityVisible(phone, false, false) end -- it is the camera now
-        local aim = eye
-        if choice.look == 'other' then aim = bone(ped, HEAD) * 2 - eye + vec3(0.0, 0.0, (eye.z - bone(ped, HEAD).z) * 2) end
-        if not down or choice.look then TaskLookAtCoord(ped, aim.x, aim.y, aim.z, 6000, 2048, 3) end -- on their back they turn away from it instead
+        if down then StopAnimTask(ped, choice.dict or 'cellphone@self', choice.clip or 'selfie', 4.0) -- or that arm is in the picture
+        else TaskLookAtCoord(ped, eye.x, eye.y, eye.z, 6000, 2048, 3) end -- on their back they turn away from it instead
         local face = choice.face and (IsPedMale(ped) and 'facials@gen_male@base' or 'facials@gen_female@base')
         if face and FX.dict(face) then
             PlayFacialAnim(ped, choice.face, face)
@@ -424,13 +461,24 @@ function Selfie.strike(choice, body)
                 Wait(0)
             end
         end)
-        hold(700)
+
+        -- once more from where everything really ended up, now that they have moved
+        hold(400)
+        local done, newEye, newLook, newFov = pcall(frame, ped, body, down)
+        if done and newEye and #(newEye - eye) + #(newLook - look) > 0.02 then
+            eye, look, fov, dead = newEye, newLook, newFov, bone(body, HEAD)
+            hand = grip(eye, look, fov, bone(ped, SHOULDER), dead)
+            SetCamCoord(lens, eye.x, eye.y, eye.z)
+            SetCamFov(lens, fov)
+            PointCamAtCoord(lens, look.x, look.y, look.z)
+        end
+        hold(400)
         return true
     end
 
     local ok, err = pcall(function()
         if choice.stance == 'lie' then
-            down, clip = lieDown(ped, body, here, choice.base)
+            down, clip = lieDown(ped, body, here)
             if not down then
                 lib.print.warn('could not lie down next to the body, so this selfie is taken standing up')
                 stand()
@@ -453,10 +501,7 @@ function Selfie.strike(choice, body)
                 play(ped, clip)
                 hold(300)
             end
-            if not raised(ped) then
-                reach(ped, down, function() return over or lens end)
-                hold(400)
-            end
+            if not raised(ped) and phone then SetEntityVisible(phone, false, false) end -- it would lie in the hand the wrong way round
         end
         cam = picture(ped, body, down)
     end)

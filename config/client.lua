@@ -25,7 +25,7 @@ return {
     },
 
     props = {
-        phone = { 'prop_npc_phone_02', 'prop_npc_phone' },
+        phone = { 'prop_phone_ing', 'prop_npc_phone_02', 'prop_npc_phone' }, -- the first one is made for the poses below
         pills = { 'prop_cs_pills' },
         wallet = { 'prop_ld_wallet_01', 'prop_ld_wallet_02', 'prop_ld_wallet_pickup' },
         shovel = { 'prop_tool_shovel', 'prop_ld_shovel' },
