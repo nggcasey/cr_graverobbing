@@ -422,7 +422,7 @@ CreateThread(function()
                         glow = 0.4
                     end
                 end
-                if scene.hole and scene.shown and distance < 40.0 then
+                if scene.hole and scene.shown and distance < VIEW then
                     sleep = 0
                     -- the hole stays as wide as it has ever been; only how deep it is can go back
                     scene.widest = math.max(scene.widest or (scene.data.loose and scene.data.peak) or 0.0, scene.shown)

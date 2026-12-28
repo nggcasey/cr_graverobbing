@@ -15,21 +15,25 @@ local function quiet()
         and not IsPedDeadOrDying(cache.ped, true) and not (QBX.PlayerData.metadata or {}).inlaststand
 end
 
+---Tells the player that it was not real and what helps. Waits until nothing is chasing them, real or not.
+---@param id number the illness this belongs to; says nothing once that is over
+local function explain(id)
+    local stop = GetGameTimer() + 90000
+    while run == id and GetGameTimer() < stop and (State.threat or State.busy or State.talking or IsPauseMenuActive()) do Wait(500) end
+    if run ~= id or State.threat or IsPedDeadOrDying(cache.ped, true) then return end
+    local carrying = (exports.ox_inventory:GetItemCount('antipsychotics') or 0) > 0
+    FX.sound('whisper_1', { volume = 0.4 })
+    FX.subtitle(locale(carrying and 'mind_hint_carried' or 'mind_hint_' .. math.random(3)), 10000)
+end
+
 local function loop(id)
     Wait(45000)
-    local count = 0
     while run == id do
         if quiet() then
-            count = count + 1
             local ok, err = pcall(Scares.hallucinate) -- one failed episode must not end the illness
             if not ok then lib.print.error(('hallucination failed: %s'):format(err)) end
-            if count == 1 or count % 2 == 0 then
-                Wait(9000)
-                if run == id and not State.threat then
-                    local carrying = (exports.ox_inventory:GetItemCount('antipsychotics') or 0) > 0
-                    FX.subtitle(locale(carrying and 'mind_hint_carried' or 'mind_hint_' .. math.random(3)), 7000)
-                end
-            end
+            Wait(8000)
+            explain(id)
             local s = State.config.mind
             local resume = GetGameTimer() + math.random(s.everyMin * 60000, s.everyMax * 60000)
             while run == id and GetGameTimer() < resume do Wait(1000) end
@@ -55,10 +59,13 @@ function Mind.set(afflicted, how)
         SetTimeout(15000, function()
             if run ~= id then return end
             FX.sound('whisper_1', { volume = 0.8 })
-            FX.subtitle(locale('mind_onset'), 7000)
+            FX.warp(2500)
+            FX.subtitle(locale('mind_onset'), 6000)
+            Wait(6500)
+            if run == id then FX.subtitle(locale('mind_onset_2'), 11000) end
         end)
     elseif how == 'treated' then
-        FX.subtitle(locale(was and 'mind_treated' or 'mind_calm'), 5000)
+        FX.subtitle(locale(was and 'mind_treated' or 'mind_calm'), 6000)
     end
 end
 

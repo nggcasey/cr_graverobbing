@@ -142,7 +142,7 @@ The admin panel, headstone inscriptions and item names are in English only. Aler
 
 - **Dread** is per grave and runs from 0 to 100: 9 for each bad scoop, 12 for opening the coffin, 22 for each search, and more for disturbing the body. It raises the chance of scares and is gone when you leave.
 - **Torment** is what stays behind. A share of each grave's dread is saved to the character and slowly fades. Past a threshold, every grave risks hallucinations.
-- Hallucinations follow the character everywhere, through relogs and restarts, until they use `antipsychotics`. Only they can see them.
+- Hallucinations follow the character everywhere, through relogs and restarts, until they use `antipsychotics`. Only they can see them. After every episode the game tells them that it was not real and what helps.
 - Everything is under Hallucinations in the admin panel, including a way to check or cure one player.
 - For EMS scripts, on the server: `exports.cr_graverobbing:getMind(source)` returns `{ torment, afflicted }`, and `exports.cr_graverobbing:treatMind(source, full)` treats them without a pill.
 
@@ -156,7 +156,7 @@ The admin panel, headstone inscriptions and item names are in English only. Aler
 - Every admin request checks the permission again on the server. Values are clamped, and items must exist in ox_inventory.
 - All requests are rate limited. Suspicious ones are written to the console and `lib.logger`. Set `strikesToKick` in `config/server.lua` to kick repeat offenders.
 - No networked entities are created, so strict entity lockdown can stay on.
-- The hole in the ground is painted on top of the grass, because scripts cannot cut the terrain. The soil comes from the pictures in `web/soil`, which can be swapped for others of the same size. While there is snow, the `_snow` versions are used. After a bad scoop the sides cave in: the hole keeps its shape and fills with loose earth, and the next clean scoop clears it. It is drawn in full within 16 m, simply up to 40 m, and not at all beyond that.
+- The hole in the ground is painted on top of the grass, because scripts cannot cut the terrain. The soil comes from the pictures in `web/soil`, which can be swapped for others of the same size. While there is snow, the `_snow` versions are used. After a bad scoop the sides cave in: the hole keeps its shape and fills with loose earth, and the next clean scoop clears it. It is drawn in full within 16 m, simply up to 60 m, and not at all beyond that.
 - Graves, bodies, tools and lanterns are sent only to players within 100 m, and the Vinewood Zombie and the reverend only to players within 60 m. Everybody else is sent nothing about them.
 
 Some things stay on the client and cannot be enforced: a cheater can time every scoop perfectly or ignore the scares. Neither gives extra loot beyond the normal limits.
