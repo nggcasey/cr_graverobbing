@@ -346,6 +346,16 @@ function FX.attach(asset, effect, entity, scale, oz)
     return handle
 end
 
+---Keeps going until StopParticleFxLooped.
+function FX.linger(asset, effect, at, scale, alpha)
+    if not ptfx(asset) then return end
+    local handle = StartParticleFxLoopedAtCoord(effect, at.x, at.y, at.z, 0.0, 0.0, 0.0, scale or 1.0, false, false, false, false)
+    RemoveNamedPtfxAsset(asset)
+    if handle == 0 then return end
+    SetParticleFxLoopedAlpha(handle, alpha or 1.0)
+    return handle
+end
+
 ---Puff used whenever something appears or vanishes.
 function FX.smoke(coords, scale)
     FX.burst('scr_rcbarry2', 'scr_clown_appears', coords.x, coords.y, coords.z, scale or 0.7)

@@ -6,6 +6,7 @@ local Scene = require 'client.scene'
 local Detect = require 'client.detect'
 local Scares = require 'client.scares'
 local Selfie = require 'client.selfie'
+local Corpse = require 'client.corpse'
 local Mind = require 'client.mind'
 local Insight = require 'client.insight'
 require 'client.crucifix'
@@ -601,6 +602,7 @@ local function liftBody()
     ClearPedTasks(ped)
     FX.sound('knock', { volume = 0.6, rate = 0.7 })
     FX.subtitle(locale(reply.outcome and 'body_out' or 'lift_reward'), 4000)
+    if not reply.outcome then Corpse.retch(ped) end
     Wait(reply.outcome and 1500 or 0)
     settle('lift', reply, session)
     if not reply.outcome then

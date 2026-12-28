@@ -53,6 +53,14 @@ return {
         { name = 'pose_lie', icon = 'bed', dict = 'cellphone@self', clip = 'selfie', stance = 'lie' },
     },
 
+    -- What hangs around a body: { asset, effect, bone, height above it, size, strength }. `smell = false` turns it all off,
+    -- also the buzzing and the coughing.
+    smell = {
+        { 'core', 'ent_amb_fly_swarm', 24818, 0.35, 1.0, 1.0 },     -- flies over the chest
+        { 'core', 'ent_amb_fly_swarm', 31086, 0.2, 0.7, 1.0 },      -- and around the head
+        { 'core', 'ent_amb_vent_haze_sm', 11816, 0.1, 0.6, 0.6 },   -- the air shimmers above it
+    },
+
     peds = {
         zombies = { 'g_m_m_zombie_01', 'g_m_m_zombie_02', 'g_m_m_zombie_03', 'g_m_m_zombie_04', 'g_m_m_zombie_05', 'u_m_y_zombie_01' },
         actor = { 'u_m_y_zombie_01' },

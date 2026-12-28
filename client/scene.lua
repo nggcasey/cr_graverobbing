@@ -170,6 +170,7 @@ end
 Scene.basis = basis
 
 local function clear(scene)
+    Corpse.air(scene.body)
     for _, key in ipairs({ 'coffin', 'pile', 'light', 'body' }) do
         FX.delete(scene[key])
         scene[key] = nil
@@ -251,7 +252,9 @@ local function layOut(scene)
             end
         end
         SetEntityVisible(body, true, false)
-        if scene.body == body then scene.laid = true end
+        if scene.body ~= body then return end
+        scene.laid = true
+        Corpse.reek(body)
     end)
 end
 
