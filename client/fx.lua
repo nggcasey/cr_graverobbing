@@ -435,6 +435,12 @@ function FX.clearSubtitle(id)
     if printed == id then ClearPrints() end
 end
 
+---Words over everything else, even a black screen. The game drops its own subtitles while the screen is faded out.
+---@param text? string nil takes them away
+function FX.caption(text, ms)
+    SendNUIMessage({ action = 'caption', text = text and text:gsub('~.-~', '') or nil, ms = ms })
+end
+
 ---Rockstar-style help box in the top left. Call every frame while it should show.
 function FX.help(text)
     entry('GRAVEROB_HELP', text)

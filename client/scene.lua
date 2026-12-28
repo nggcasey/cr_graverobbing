@@ -5,6 +5,7 @@
 ]]
 local assets = require 'config.client'
 local FX = require 'client.fx'
+local Hole = require 'client.hole'
 
 local Scene = { list = {} }
 
@@ -169,7 +170,7 @@ local function clear(scene)
         FX.delete(scene[key])
         scene[key] = nil
     end
-    scene.built, scene.coffinModel, scene.shown, scene.speed, scene.up = false, nil, nil, nil, nil
+    scene.built, scene.coffinModel, scene.shown, scene.speed, scene.up, scene.hole = false, nil, nil, nil, nil, nil
 end
 
 local SINK = 0.05        -- how deep the finished coffin sits in the grass, so no edge shows a gap
@@ -207,11 +208,13 @@ local function survey(scene)
     scene.pitch, scene.roll = math.deg(pitch), math.deg(-math.asin(right.z / math.cos(pitch)))
 end
 
+local DUG, RISES = 0.4, 0.25 -- the hole is finished at this much progress, and the coffin starts to come up at this much
+
 ---Moves the coffin and the dirt pile to a point between buried (0) and fully up (1).
 local function lift(scene, amount)
     if scene.coffin then
         local min, max = scene.coffinMin, scene.coffinMax
-        local depth = SINK + (1.0 - amount) * (max.z - min.z + 0.05)
+        local depth = SINK + math.min(1.0, (1.0 - amount) / (1.0 - RISES)) * (max.z - min.z + 0.05)
         -- the middle of the model's underside goes on the plot, wherever the model keeps its origin
         local pos = vec3(scene.data.x, scene.data.y, scene.ground)
             - scene.right * ((min.x + max.x) / 2) - scene.forward * ((min.y + max.y) / 2) - scene.up * (min.z + depth)
@@ -264,6 +267,10 @@ local function pose(scene)
             local old = scene.coffin
             scene.coffin, scene.coffinModel = coffin, model
             scene.coffinMin, scene.coffinMax = GetModelDimensions(model)
+            if not scene.hole then
+                local min, max = scene.coffinMin, scene.coffinMax
+                scene.hole = Hole.new(x, y, (max.x - min.x) / 2, (max.y - min.y) / 2)
+            end
             lift(scene, scene.shown)
             FX.delete(old) -- the new one is already in place, so the swap never blinks
         end
@@ -385,6 +392,10 @@ CreateThread(function()
                     if Scene.list[id] ~= scene then clear(scene) end -- removed while it was being built
                 end
                 if scene.built and rise(scene, math.min(GetFrameTime(), 0.05)) then sleep = 0 end
+                if scene.hole and scene.shown and distance < 40.0 then
+                    sleep = 0
+                    Hole.draw(scene.hole, scene, math.max(0.0, math.min(1.0, scene.shown / DUG)))
+                end
                 if scene.light and distance < 35.0 then
                     sleep = 0
                     local now = GetGameTimer()

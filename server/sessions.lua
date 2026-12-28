@@ -28,6 +28,7 @@ local readyAt = {}   ---@type table<string, number> citizenid -> os.time
 local history = {}   ---@type table<string, number[]> citizenid -> opened coffins in the last hour
 local serial = 0
 
+local MAX_AWAY = 4.0          -- the furthest a coffin can come up from its headstone
 local SAME_GRAVE = 1.2        -- two claims closer than this are the same grave
 local SCENE_LINGER = 600      -- seconds an opened grave stays visible
 local SEE, FORGET = 100.0, 130.0 -- metres; clients build the props at 60
@@ -308,7 +309,8 @@ function Sessions.start(src, request)
     local busy = graveBusy(grave.x, grave.y, grave.z)
     if busy then return { error = busy } end
 
-    -- The coffin goes between the player and the headstone, computed from the server's own view of the player.
+    -- The coffin goes between the player and the headstone. The server cannot see the headstones, so the client
+    -- suggests where it fits, and only a place right by the grave is accepted.
     local pos = GetEntityCoords(GetPlayerPed(src))
     local dx, dy = pos.x - grave.x, pos.y - grave.y
     local length = math.sqrt(dx * dx + dy * dy)
@@ -317,10 +319,16 @@ function Sessions.start(src, request)
         dx, dy, length = math.sin(heading), -math.cos(heading), 1.0
     end
     dx, dy = dx / length, dy / length
+    local away = 1.35
+    if type(request.spot) == 'table' and Validate.number(request.spot.x) and Validate.number(request.spot.y) then
+        local sx, sy = request.spot.x - grave.x, request.spot.y - grave.y
+        local far = math.sqrt(sx * sx + sy * sy)
+        if far >= 1.0 and far <= MAX_AWAY then dx, dy, away = sx / far, sy / far, far end
+    end
 
     serial = serial + 1
     local scene = {
-        id = ('g%d'):format(serial), x = grave.x + dx * 1.35, y = grave.y + dy * 1.35, z = pos.z,
+        id = ('g%d'):format(serial), x = grave.x + dx * away, y = grave.y + dy * away, z = pos.z,
         heading = math.deg(math.atan(dx, -dy)) % 360, progress = 0.0, opened = false, tool = 'shovel', owner = src,
     }
 

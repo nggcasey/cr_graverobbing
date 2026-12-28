@@ -88,7 +88,7 @@ Now and then what climbs out is only the Vinewood Zombie, who offers to listen t
 ### The wallet
 
 1. Paying brings a vision of the memorial bench on the hill above the cemetery, and a marker. The vision lasts 15 seconds, and X ends it early.
-2. A wallet lies under the bench. It holds no money, only who Chris Edwards was. Only the player who paid can see it or take it.
+2. A wallet lies under the bench. Click it to open it and to take out what is inside. It holds no money, only who Chris Edwards was. Only the player who paid can see it or take it.
 3. Knocking at the chapel returns it. The reverend comes out, speaks in recorded lines from the game, and gives a cash reward and a Chris Edwards card.
 4. Once he is back inside, light comes down on the player and cures everything: health, wounds, bleeding, hunger, thirst, stress, drug effects, hauntings and hallucinations.
 

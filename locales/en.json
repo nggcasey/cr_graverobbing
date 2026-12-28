@@ -99,6 +99,8 @@
   "wallet_take": "Take the wallet",
   "wallet_read": "Look in the wallet",
   "wallet_header": "A worn leather wallet",
+  "wallet_open_hint": "Click the wallet to open it",
+  "wallet_item_hint": "Click something to take it out. Esc to go back.",
   "wallet_close": "Close it",
   "wallet_content": "**A staff pass.** Chris Edwards, artist. Rockstar Leeds, 2005 to 2014.\n\n**A folded list of games.** Liberty City Stories. Chinatown Wars. L.A. Noire. Max Payne 3. At the bottom, underlined: Grand Theft Auto V. He helped build the place you are standing in.\n\n**An old printout.** Something he made in Second Life. He was one of the early creators there, before he made worlds for a living.\n\n**A card.** In memory of Chris, 2014. The bench on the hill is his, so there is always a good view.\n\nNo cash. No bank cards.",
   "wallet_hint": "~c~Nothing in there is worth anything to you. It would be to someone. There is a light on in the chapel.",

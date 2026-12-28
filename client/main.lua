@@ -798,12 +798,15 @@ local function watch(session)
 end
 
 ---@param request { id?: string, coords?: vector3 }
-local function begin(request)
+---@param grave vector3|table where the headstone is
+local function begin(request, grave)
     if not mayDig() then return end
     if not isNight() then return notify('daytime') end
     if not hasShovel() then return notify('need_shovel') end
 
     busy(true)
+    local ok, spot = pcall(Detect.spot, grave)
+    if ok then request.spot = spot else lib.print.error(('no spot for the coffin: %s'):format(spot)) end
     local result = lib.callback.await('cr_graverobbing:start', false, request)
     if not result or result.error then
         busy(false)
@@ -849,10 +852,10 @@ exports('useShovel', function()
     if not Detect.cemeteryAt(here) then return notify('no_grave') end
 
     local saved = Detect.savedNear(here, 2.6)
-    if saved then return begin({ id = saved.id }) end
+    if saved then return begin({ id = saved.id }, saved) end
     local coords = Detect.ahead()
     if not coords then return notify('no_grave') end
-    begin({ coords = coords })
+    begin({ coords = coords }, coords)
 end)
 
 --------------------------------------------------------------------------------
@@ -870,7 +873,7 @@ local function rebuildZones()
             options = { {
                 name = 'cr_graverobbing_saved', icon = 'fa-solid fa-person-digging', label = locale('target'), distance = 2.6,
                 canInteract = function() return mayDig() and hasShovel() end,
-                onSelect = function() begin({ id = grave.id }) end,
+                onSelect = function() begin({ id = grave.id }, grave) end,
             } },
         })
     end
@@ -884,7 +887,7 @@ local function targetStones()
         end,
         onSelect = function(data)
             local grave = Detect.fromEntity(data.entity, data.coords)
-            if grave then begin({ coords = grave }) end
+            if grave then begin({ coords = grave }, grave) end
         end,
     } })
 end

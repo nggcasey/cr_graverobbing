@@ -4,6 +4,7 @@ local assets = require 'config.client'
 local State = require 'client.state'
 local FX = require 'client.fx'
 local Show = require 'client.show'
+local Wallet = require 'client.wallet'
 
 local Insight = {}
 
@@ -38,11 +39,6 @@ local function putAway()
     zone, wallet = nil, nil
 end
 
----Everything in it is true: this is the real Chris Edwards the bench is dedicated to. Please keep it that way.
-local function read()
-    lib.alertDialog({ header = locale('wallet_header'), content = locale('wallet_content'), centered = true, size = 'md', labels = { confirm = locale('wallet_close') } })
-end
-
 ---Runs something that needs the player's hands, and always gives them back.
 local function occupied(what, run_)
     if State.busy or State.threat or State.talking or cache.vehicle or dead() then return end
@@ -74,7 +70,7 @@ local function take(at)
         found = true
     end)
     if not found then return end
-    read()
+    Wallet.look()
     FX.subtitle(locale('wallet_hint'), 9000)
 end
 
@@ -208,7 +204,7 @@ local function chapelZone(tip)
         { name = 'cr_graverobbing:knock', icon = 'fa-solid fa-hand-fist', label = locale('chapel_knock'), distance = 3.0,
             canInteract = free, onSelect = function() knock(tip) end },
         { name = 'cr_graverobbing:read', icon = 'fa-solid fa-wallet', label = locale('wallet_read'), distance = 3.0,
-            canInteract = free, onSelect = function() CreateThread(read) end },
+            canInteract = free, onSelect = function() CreateThread(Wallet.look) end },
     } })
 end
 
@@ -351,15 +347,15 @@ function Insight.reveal(tip)
     local song = FX.sound('heaven', { volume = 0.9 }) -- something good is up there
     local function shown()
         FX.glow(VISION)
-        FX.subtitle(text, VISION + READING)
+        FX.caption(text, VISION + READING)
     end
     if vision(tip, shown) then
         FX.glow(0)
         FX.stopSound(song, 1500)
-        if not State.threat and not dead() then FX.subtitle(text, READING) end
+        if State.threat or dead() then FX.caption() else FX.caption(text, READING) end
     else
         FX.glow(9000)
-        FX.subtitle(text, 12000)
+        FX.caption(text, 12000)
     end
 end
 

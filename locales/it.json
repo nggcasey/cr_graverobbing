@@ -99,6 +99,8 @@
   "wallet_take": "Prendi il portafoglio",
   "wallet_read": "Guarda nel portafoglio",
   "wallet_header": "Un portafoglio di pelle consumato",
+  "wallet_open_hint": "Clicca sul portafoglio per aprirlo",
+  "wallet_item_hint": "Clicca su qualcosa per tirarlo fuori. Esc per tornare indietro.",
   "wallet_close": "Chiudilo",
   "wallet_content": "**Un tesserino aziendale.** Chris Edwards, artista. Rockstar Leeds, dal 2005 al 2014.\n\n**Un elenco di giochi piegato.** Liberty City Stories. Chinatown Wars. L.A. Noire. Max Payne 3. In fondo, sottolineato: Grand Theft Auto V. Ha contribuito a costruire il posto in cui ti trovi.\n\n**Una vecchia stampa.** Qualcosa che ha fatto in Second Life. È stato uno dei primi creatori lì, prima di creare mondi per mestiere.\n\n**Un biglietto.** In memoria di Chris, 2014. La panchina sulla collina è sua, così c'è sempre una bella vista.\n\nNiente contanti. Niente carte di credito.",
   "wallet_hint": "~c~Lì dentro niente ha valore per te. Per qualcun altro sì. C'è una luce accesa nella cappella.",

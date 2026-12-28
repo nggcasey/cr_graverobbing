@@ -10,6 +10,22 @@
 <div id="flash"></div>
 <div id="glow"></div>
 
+<p id="caption" role="status"></p>
+
+<div id="wallet" hidden>
+  <div id="leather">
+    <div class="half left"><button class="thing pass" data-i="0"></button><i class="pocket"></i></div>
+    <div class="half right"><button class="thing list" data-i="1"></button><button class="thing print" data-i="2"></button><button class="thing memory" data-i="3"></button><i class="pocket"></i><p id="walletRest"></p></div>
+    <button id="cover"><span id="walletTitle"></span></button>
+  </div>
+  <div id="held" hidden>
+    <button id="before" aria-label="Previous">&#8249;</button>
+    <article id="sheet"><div id="sheetArt"></div><h2 id="sheetName"></h2><p id="sheetText"></p></article>
+    <button id="after" aria-label="Next">&#8250;</button>
+  </div>
+  <footer><span id="walletHint"></span><button id="walletClose" class="quiet"></button></footer>
+</div>
+
 <div id="keepsake" hidden>
   <button id="card" aria-label="Turn the card over">
     <span class="face front">

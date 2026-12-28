@@ -458,8 +458,56 @@ $('card').onclick = () => $('card').classList.toggle('turned');
 $('keepsake').onclick = (e) => { if (e.target === $('keepsake')) post('closeCard'); };
 window.addEventListener('keydown', (e) => { if (!$('keepsake').hidden && (e.key === 'Escape' || e.key === 'Backspace')) post('closeCard'); });
 
+let captionTimer;
+function caption({ text, ms }) {
+  clearTimeout(captionTimer);
+  if (text) { $('caption').textContent = text; captionTimer = setTimeout(caption, ms, {}); }
+  $('caption').classList.toggle('on', !!text);
+}
+
+// The wallet. Everything in it is a button; a thing that is taken out is held up to be read.
+const things = [...document.querySelectorAll('#wallet .thing')];
+let purse = null, holding = -1;
+function hold(index) {
+  holding = index;
+  const item = purse.items[index];
+  $('held').hidden = !item;
+  things.forEach((thing, i) => thing.classList.toggle('out', i === index));
+  $('walletHint').textContent = !$('leather').classList.contains('open') ? purse.openHint : purse.itemHint;
+  if (!item) return;
+  things[index].classList.add('seen');
+  $('sheet').className = ['pass', 'list', 'print', 'memory'][index];
+  $('sheetName').textContent = item.name;
+  $('sheetText').textContent = item.text;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $('sheet').animate([{ transform: 'translateY(60px) scale(.7) rotate(-4deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'ease-out' });
+}
+const turn = (by) => hold((holding + by + purse.items.length) % purse.items.length);
+function showWallet({ wallet }) {
+  $('wallet').hidden = !wallet;
+  purse = wallet || null;
+  if (!wallet) return;
+  $('leather').classList.remove('open');
+  things.forEach((thing, i) => { thing.classList.remove('seen'); thing.hidden = !wallet.items[i]; thing.setAttribute('aria-label', wallet.items[i]?.name || ''); thing.title = wallet.items[i]?.name || ''; });
+  $('walletTitle').textContent = wallet.title;
+  $('walletRest').textContent = wallet.rest;
+  $('walletClose').textContent = wallet.close;
+  hold(-1);
+}
+$('cover').onclick = () => { $('leather').classList.add('open'); hold(-1); };
+things.forEach((thing, i) => { thing.onclick = () => hold(i); });
+$('before').onclick = () => turn(-1);
+$('after').onclick = () => turn(1);
+$('held').onclick = (e) => { if (e.target === $('held') || $('sheet').contains(e.target)) hold(-1); };
+$('walletClose').onclick = () => post('closeWallet');
+window.addEventListener('keydown', (e) => {
+  if (!purse) return;
+  if (e.key === 'Escape' || e.key === 'Backspace') { if (holding >= 0) hold(-1); else post('closeWallet'); }
+  else if (holding >= 0 && e.key === 'ArrowRight') turn(1);
+  else if (holding >= 0 && e.key === 'ArrowLeft') turn(-1);
+});
+
 const actions = {
-  play, update, stop, flash, glow, card: showCard,
+  play, update, stop, flash, glow, caption, wallet: showWallet, card: showCard,
   dread: ({ value }) => { $('vignette').style.opacity = value * 0.9; },
   open: (m) => {
     data = m.data;
