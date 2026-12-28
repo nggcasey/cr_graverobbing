@@ -1,136 +1,410 @@
 --[[
     A hole that is not there. Scripts cannot cut the game's terrain, so this paints one on top of it:
-    every wall and the floor are drawn where a real pit would show them from where the camera is.
-    A bank of loose earth around the edge hides the seam. Players still walk over it as solid ground.
+    the walls, the floor and the clods lying on it are drawn where a real pit would show them from where the
+    camera is. A bank of loose earth hides the seam. Players still walk over it as solid ground.
 
-    Points are { right, forward, up } in metres from the middle of the plot, lined up with its slope.
+    The soil is three pictures in web/soil. Painted things ignore the game's lights, so every corner gets its own
+    colour here, from the hour and from the lantern beside the grave.
+
+    Points are { r, f, h }: metres right, forward and up from the middle of the plot, lined up with its slope.
 ]]
 local Hole = {}
 
-local SIDES, DEPTH = 14, 1.1
-local LIFT = 0.035        -- above the grass, so small bumps do not poke through
-local BANDS = { 0.0, 0.22, 0.5, 1.0 } -- the walls get darker further down
-local EARTH, BANK = { 34, 24, 16 }, { 46, 34, 23 }
+local SIDES, DEPTH = 24, 1.1   -- SIDES has to be even
+local REST = 0.3               -- the earth the coffin stands on once it is up, this far below the grass
+local LIFT = 0.035             -- above the grass, so small bumps do not poke through
+local DETAIL_AT = 16.0         -- metres; further away there are no loose clods, and the hole is just dark
+local LANTERN = { 0.75, 0.75, 0.32 }
+local NIGHT, DUSK, DAY = { 0.40, 0.41, 0.45 }, { 0.62, 0.58, 0.56 }, { 1.0, 0.98, 0.95 }
+local WARM = { 1.75, 1.12, 0.62 }
+
+local TXD = 'cr_graverobbing_soil'
+local textured ---@type boolean?
+
+---Loads the pictures the first time a grave is near. Without them the hole is plain brown.
+local function prepare()
+    if textured ~= nil then return end
+    textured = false
+    local txd = CreateRuntimeTxd(TXD)
+    local all = true
+    for _, name in ipairs({ 'rim', 'wall', 'floor' }) do
+        local made = CreateRuntimeTextureFromImage(txd, name, ('web/soil/%s.png'):format(name))
+        all = all and made ~= nil and made ~= 0
+    end
+    textured = all
+    if not all then lib.print.warn('the soil pictures in web/soil did not load, so graves are plain brown') end
+end
 
 ---Same grave, same shape, for every player.
 local function noise(seed, i) return (math.sin(seed * 12.9898 + i * 78.233) * 43758.5453) % 1.0 end
 
----@param halfWide number half the coffin's width
----@param halfLong number half its length
-function Hole.new(x, y, halfWide, halfLong)
-    local hole = { edge = {}, crest = {}, foot = {}, shade = {} }
-    local seed = math.floor(x * 10) % 97 + math.floor(y * 10) % 89
-    for i = 1, SIDES do
-        local angle = (i - 0.5) / SIDES * math.pi * 2
-        local c, s = math.cos(angle), math.sin(angle)
-        -- between an ellipse and a rectangle
-        local function squared(v) return (v < 0 and -1 or 1) * math.abs(v) ^ 0.45 end
-        local ox, oy = squared(c), squared(s)
-        hole.edge[i] = { ox * (halfWide + 0.13), oy * (halfLong + 0.13) }
-        local bank = 0.10 + noise(seed, i) * 0.08
-        hole.crest[i] = { ox * (halfWide + 0.13 + bank), oy * (halfLong + 0.13 + bank), 0.05 + noise(seed, i + 40) * 0.07 }
-        hole.foot[i] = { ox * (halfWide + 0.38 + bank), oy * (halfLong + 0.38 + bank) }
-        hole.shade[i] = 0.75 + noise(seed, i + 80) * 0.5
-    end
-    return hole
+---How much lantern light reaches a point with this normal.
+local function lit(r, f, h, nr, nf, nh)
+    local lr, lf, lh = LANTERN[1] - r, LANTERN[2] - f, LANTERN[3] - h
+    local d2 = lr * lr + lf * lf + lh * lh
+    local facing = (nr * lr + nf * lf + nh * lh) / math.sqrt(d2 + 0.0001)
+    return math.max(0.1, facing * 0.8 + 0.2) / (0.55 + 1.5 * d2)
 end
 
----Cuts a polygon down to the inside of a convex outline that runs anticlockwise.
-local function clip(points, outline, grow)
-    for i = 1, #outline do
-        local a, b = outline[i], outline[i % #outline + 1]
-        local ax, ay, ex, ey = a[1] * grow, a[2] * grow, (b[1] - a[1]) * grow, (b[2] - a[2]) * grow
-        local kept = {}
-        for j = 1, #points do
-            local p, q = points[j], points[j % #points + 1]
-            local dp = ex * (p[2] - ay) - ey * (p[1] - ax)
-            local dq = ex * (q[2] - ay) - ey * (q[1] - ax)
-            if dp >= 0 then kept[#kept + 1] = p end
-            if (dp > 0 and dq < 0) or (dp < 0 and dq > 0) then
-                local t = dp / (dp - dq)
-                kept[#kept + 1] = { p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t }
-            end
-        end
-        points = kept
-        if #points < 3 then return points end
+---An outline between an ellipse and a rectangle, with its corners the same distance apart.
+local function outline(wide, long)
+    local dense, total = {}, 0.0
+    local function squared(v) return (v < 0 and -1 or 1) * math.abs(v) ^ 0.5 end
+    for i = 0, 360 do
+        local a = math.rad(i)
+        local p = { squared(math.cos(a)) * wide, squared(math.sin(a)) * long }
+        if i > 0 then total = total + math.sqrt((p[1] - dense[i][1]) ^ 2 + (p[2] - dense[i][2]) ^ 2) end
+        p[3] = total
+        dense[i + 1] = p
+    end
+    local points, k = {}, 1
+    for i = 0, SIDES - 1 do
+        local want = total * i / SIDES
+        while dense[k + 1][3] < want do k = k + 1 end
+        local a, b = dense[k], dense[k + 1]
+        local t = (want - a[3]) / (b[3] - a[3])
+        points[i + 1] = { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t }
     end
     return points
 end
 
+---@param halfWide number half the coffin's width
+---@param halfLong number half its length
+function Hole.new(x, y, halfWide, halfLong)
+    prepare()
+    local seed = math.floor(x * 10) % 97 + math.floor(y * 10) % 89
+    return { seed = seed, wide = halfWide + 0.13, long = halfLong + 0.13, edge = outline(halfWide + 0.13, halfLong + 0.13) }
+end
+
+local function face(list, a, b, c)
+    local ur, uf, uh, vr, vf, vh = b[1] - a[1], b[2] - a[2], b[3] - a[3], c[1] - a[1], c[2] - a[2], c[3] - a[3]
+    list[#list + 1] = { a, b, c, uf * vh - uh * vf, uh * vr - ur * vh, ur * vf - uf * vr }
+end
+
+-- the corners and sides of a lump: five around the middle, a top and a bottom
+local CORNERS, FACES = {}, {}
+for i = 1, 5 do
+    local a = i / 5 * math.pi * 2
+    CORNERS[i] = { math.cos(a), math.sin(a), 0.0 }
+    FACES[i], FACES[i + 5] = { i, i % 5 + 1, 6 }, { i % 5 + 1, i, 7 }
+end
+CORNERS[6], CORNERS[7] = { 0.0, 0.0, 1.0 }, { 0.0, 0.0, -1.0 }
+
+local function lump(seed, r, f, h, size, shade)
+    local turn, corners, faces = noise(seed, 1) * math.pi, {}, {}
+    local c, s = math.cos(turn), math.sin(turn)
+    local u, v = 0.1 + noise(seed, 2) * 0.6, 0.1 + noise(seed, 3) * 0.7
+    for i = 1, #CORNERS do
+        local at = CORNERS[i]
+        local reach = size * (0.75 + noise(seed, 10 + i) * 0.55)
+        local nr, nf, nh = at[1] * c - at[2] * s, at[1] * s + at[2] * c, at[3]
+        local pr, pf, ph = r + nr * reach, f + nf * reach, h + nh * reach * 0.75
+        -- the underside is in its own shadow
+        corners[i] = { pr, pf, ph, u + at[1] * 0.08, v + at[2] * 0.04, lit(pr, pf, ph, nr, nf, nh) * shade, shade * (0.85 + nh * 0.35) }
+    end
+    for i = 1, #FACES do face(faces, corners[FACES[i][1]], corners[FACES[i][2]], corners[FACES[i][3]]) end
+    return faces
+end
+
+local STEPS = { 0.0, 0.09, 0.19, 0.34, 0.52 } -- the bank, outwards from the edge
+local STRIP = { 0.0, 0.18, 0.38, 0.66, 1.0 }  -- where that is on the picture, which ends in loose crumbs
+local BANDS = { 0.0, 0.25, 0.58, 1.0 }        -- the walls, downwards
+
+---Works out every corner for a hole dug this far.
+---@param size number 0 is untouched grass, 1 is fully dug
+---@param depth number metres down to the floor
+local function shape(hole, size, depth)
+    hole.size, hole.depth = size, depth
+    local seed, grow = hole.seed, 0.3 + 0.7 * size
+    local edge, out = {}, {}
+    for i = 1, SIDES do edge[i] = { hole.edge[i][1] * grow, hole.edge[i][2] * grow } end
+    for i = 1, SIDES do
+        local a, b = edge[(i - 2) % SIDES + 1], edge[i % SIDES + 1]
+        local r, f = b[2] - a[2], a[1] - b[1]
+        local length = math.sqrt(r * r + f * f)
+        out[i] = { r / length, f / length }
+    end
+    hole.rim = edge
+    hole.safe = { 1.0 / (hole.wide * grow), 1.0 / (hole.long * grow) }
+    -- one picture runs halfway round, and back again, so it always meets itself
+    local function round(i) return i <= SIDES / 2 and i * 2 / SIDES or 2.0 - i * 2 / SIDES end
+
+    -- the bank
+    local bank = {}
+    for i = 1, SIDES do
+        bank[i] = {}
+        for j = 1, #STEPS do
+            local rough = noise(seed, i * 7 + j)
+            local off = (STEPS[j] + ((j == 2 or j == 3) and (rough - 0.5) * 0.07 or 0.0)) * (0.5 + 0.5 * size)
+            local high = j == 1 and 0.0 or j == 2 and 0.045 + rough * 0.05 or j == 3 and 0.06 + rough * 0.09 or j == 4 and 0.015 + rough * 0.04 or 0.012 - LIFT
+            bank[i][j] = { edge[i][1] + out[i][1] * off, edge[i][2] + out[i][2] * off, j == #STEPS and high or high * size, 0.0, STRIP[j] }
+        end
+    end
+    hole.inner, hole.outer = {}, {}
+    for i = 1, SIDES do
+        for j = 1, #STEPS do
+            local p = bank[i][j]
+            local a, b = bank[(i - 2) % SIDES + 1][j], bank[i % SIDES + 1][j]
+            local c, d = bank[i][math.max(1, j - 1)], bank[i][math.min(#STEPS, j + 1)]
+            local ur, uf, uh, vr, vf, vh = d[1] - c[1], d[2] - c[2], d[3] - c[3], b[1] - a[1], b[2] - a[2], b[3] - a[3]
+            local nr, nf, nh = uf * vh - uh * vf, uh * vr - ur * vh, ur * vf - uf * vr
+            local length = math.sqrt(nr * nr + nf * nf + nh * nh)
+            p[4] = round(i - 1)
+            p[6] = lit(p[1], p[2], p[3], nr / length, nf / length, nh / length)
+            p[7] = (j == 1 and 0.72 or 1.0) * (0.86 + noise(seed, i * 3 + j) * 0.28)
+        end
+    end
+    for i = 1, SIDES do
+        local n = i % SIDES + 1
+        for j = 1, #STEPS - 1 do
+            local list = j <= 2 and hole.inner or hole.outer
+            face(list, bank[i][j], bank[i][j + 1], bank[n][j + 1])
+            face(list, bank[i][j], bank[n][j + 1], bank[n][j])
+        end
+    end
+
+    -- the walls: { r, f, h, u, v, lantern, shade }, a little uneven below the edge
+    local covered = 1.0 - 0.35 * hole.up -- the coffin keeps the light out
+    local function gloom(down) return (1.0 - 0.6 * (down / DEPTH) ^ 0.8) * covered end
+    local wall = {}
+    for i = 1, SIDES do
+        wall[i] = {}
+        for j = 1, #BANDS do
+            local down = BANDS[j] * depth
+            local bulge = (j == 2 or j == 3) and noise(seed, i * 5 + j + 200) * 0.05 or 0.0
+            local r, f = edge[i][1] - out[i][1] * bulge, edge[i][2] - out[i][2] * bulge
+            local dark = gloom(down) * (0.85 + noise(seed, i * 11 + j) * 0.3)
+            wall[i][j] = { r, f, -down, round(i - 1), down / DEPTH, lit(r, f, -down, -out[i][1], -out[i][2], 0.0) * dark, dark }
+        end
+    end
+    hole.wall = wall
+
+    -- the floor: loose earth, heaped up towards the middle
+    local rings, half = { {}, {} }, SIDES / 2
+    local function ground(r, f, up, i)
+        local down = depth - up
+        local dark = gloom(down) * (0.85 + noise(seed, i + 300) * 0.3)
+        return { r, f, -down, 0.5 + r / hole.wide * 0.48, 0.5 + f / hole.long * 0.48, lit(r, f, -down, 0.0, 0.0, 1.0) * dark, dark }
+    end
+    for i = 1, SIDES do rings[1][i] = ground(edge[i][1], edge[i][2], 0.0, i) end
+    for i = 1, half do
+        local p = edge[i * 2 - 1]
+        rings[2][i] = ground(p[1] * 0.55, p[2] * 0.6, (0.03 + noise(seed, i + 320) * 0.07) * size, i + 40)
+    end
+    local middle = ground(0.0, 0.0, 0.09 * size, 80)
+    hole.floor = {}
+    for i = 1, half do
+        local n, a, b, c = i % half + 1, rings[1][i * 2 - 1], rings[1][i * 2], rings[1][i * 2 % SIDES + 1]
+        face(hole.floor, a, b, rings[2][i])
+        face(hole.floor, b, rings[2][n], rings[2][i])
+        face(hole.floor, b, c, rings[2][n])
+        face(hole.floor, rings[2][i], rings[2][n], middle)
+    end
+
+    -- what is left of the inside from far away
+    hole.cover = {}
+    local dark = { 0.0, 0.0, 0.0, 0.5, 0.5, 0.0, 0.3 }
+    for i = 1, SIDES do
+        local a, b = edge[i], edge[i % SIDES + 1]
+        face(hole.cover, { a[1], a[2], 0.0, 0.5 + a[1] / hole.wide * 0.48, 0.5 + a[2] / hole.long * 0.48, 0.1, 0.5 },
+            { b[1], b[2], 0.0, 0.5 + b[1] / hole.wide * 0.48, 0.5 + b[2] / hole.long * 0.48, 0.1, 0.5 }, dark)
+    end
+
+    -- loose clods, on the bank, rolled into the grass and fallen in
+    hole.clods, hole.fallen = {}, {}
+    for k = 1, 14 do
+        local i, j = math.floor(noise(seed, k + 400) * SIDES) + 1, math.floor(noise(seed, k + 430) * 3) + 3
+        local p, big = bank[i][j], (0.022 + noise(seed, k + 460) ^ 2 * 0.05) * (0.4 + 0.6 * size)
+        hole.clods[k] = { out = out[i], at = p, faces = lump(seed + k, p[1], p[2], p[3] + big * 0.35, big, 1.0) }
+    end
+    for k = 1, 8 do
+        local p, t = edge[math.floor(noise(seed, k + 500) * SIDES) + 1], 0.45 + noise(seed, k + 520) * 0.42
+        local big = (0.025 + noise(seed, k + 540) * 0.045) * (0.4 + 0.6 * size)
+        hole.fallen[k] = lump(seed + k + 50, p[1] * t, p[2] * t, -depth + 0.03 + big * 0.5, big, gloom(depth))
+    end
+end
+
+local NONE, side = {}, {}
+
+---Cuts a polygon down to the inside of the hole.
+---@param sides integer a bit for every side that some of it is beyond
+local function clip(points, rim, sides)
+    for e = 1, SIDES do
+        if sides & (1 << e) ~= 0 then
+            local a, b = rim[e], rim[e % SIDES + 1]
+            local ar, af, er, ef = a[1], a[2], b[1] - a[1], b[2] - a[2]
+            local count, beyond = #points, 0
+            for j = 1, count do
+                local p = points[j]
+                local d = er * (p[2] - af) - ef * (p[1] - ar)
+                side[j] = d
+                if d < 0 then beyond = beyond + 1 end
+            end
+            if beyond == count then return NONE end
+            if beyond > 0 then -- an earlier cut may already have taken care of it
+                local kept, k = {}, 0
+                for j = 1, count do
+                    local n = j < count and j + 1 or 1
+                    local p, dp, dq = points[j], side[j], side[n]
+                    if dp >= 0 then
+                        k = k + 1
+                        kept[k] = p
+                    end
+                    if (dp > 0 and dq < 0) or (dp < 0 and dq > 0) then
+                        local q, t = points[n], dp / (dp - dq)
+                        k = k + 1
+                        kept[k] = {
+                            p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t, 0.0, p[4] + (q[4] - p[4]) * t,
+                            p[5] + (q[5] - p[5]) * t, p[6] + (q[6] - p[6]) * t, p[7] + (q[7] - p[7]) * t,
+                        }
+                    end
+                end
+                if k < 3 then return NONE end
+                points = kept
+            end
+        end
+    end
+    return points
+end
+
+local frame = 0 -- corners are shared, so each is worked out once per picture
+
 ---@param scene table a surveyed grave: ground, right, forward, up
 ---@param size number 0 is untouched grass, 1 is fully dug
-function Hole.draw(hole, scene, size)
+---@param up number how far the coffin has come out, 0 to 1
+---@param glow number brightness of the lantern, 0 when it is out
+function Hole.draw(hole, scene, size, up, glow)
     if size <= 0.02 then return end
-    local middle = vec3(scene.data.x, scene.data.y, scene.ground)
-    local right, forward, up = scene.right, scene.forward, scene.up
-    local function world(p, height)
-        local r, f, u = p[1], p[2], height + LIFT
-        return middle.x + right.x * r + forward.x * f + up.x * u, middle.y + right.y * r + forward.y * f + up.y * u,
-            middle.z + right.z * r + forward.z * f + up.z * u
+    if hole.size ~= size or hole.up ~= up then
+        hole.up = up
+        shape(hole, size, DEPTH * size * (1.0 - up) + REST * size * up)
     end
-    -- painted colours ignore the light, so they follow the clock instead
+    frame = frame + 1
+
+    local now, plain, draw, drawPlain = frame, not textured, DrawSpritePoly_2, DrawPoly
+    local mx, my, mz = scene.data.x, scene.data.y, scene.ground
+    local R, F, U = scene.right, scene.forward, scene.up
+    local rx, ry, rz, fx, fy, fz, ux, uy, uz = R.x, R.y, R.z, F.x, F.y, F.z, U.x, U.y, U.z
     local hour = GetClockHours()
-    local light = (hour >= 21 or hour < 5) and 1.0 or (hour >= 20 or hour < 7) and 1.5 or 2.4
-    local function triangle(a, ha, b, hb, c, hc, colour, shade)
-        local ax, ay, az = world(a, ha)
-        local bx, by, bz = world(b, hb)
-        local cx, cy, cz = world(c, hc)
-        shade = shade * light
-        DrawPoly(ax, ay, az, bx, by, bz, cx, cy, cz, math.floor(colour[1] * shade), math.floor(colour[2] * shade), math.floor(colour[3] * shade), 255)
+    local sky = (hour >= 21 or hour < 5) and NIGHT or (hour >= 20 or hour < 7) and DUSK or DAY
+    local sr, sg, sb = sky[1] * 255, sky[2] * 255, sky[3] * 255
+    local wr, wg, wb = WARM[1] * 255 * glow, WARM[2] * 255 * glow, WARM[3] * 255 * glow
+
+    ---Position in the world and colour of a corner.
+    local function place(p)
+        p.now = now
+        if not p.x then
+            local r, f, h = p[1], p[2], p[3] + LIFT
+            p.x, p.y, p.z = mx + rx * r + fx * f + ux * h, my + ry * r + fy * f + uy * h, mz + rz * r + fz * f + uz * h
+        end
+        local k, s = p[6], p[7]
+        local red, green, blue = sr * s + wr * k, sg * s + wg * k, sb * s + wb * k
+        p.r, p.g, p.b = red < 255.0 and red or 255.0, green < 255.0 and green or 255.0, blue < 255.0 and blue or 255.0
+    end
+    local function triangle(picture, a, b, c)
+        if a.now ~= now then place(a) end
+        if b.now ~= now then place(b) end
+        if c.now ~= now then place(c) end
+        if plain then
+            if picture == 'rim' and c[5] == 1.0 then return end -- the crumbs need their picture
+            return drawPlain(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z,
+                math.floor((a.r + b.r + c.r) * 0.11), math.floor((a.g + b.g + c.g) * 0.08), math.floor((a.b + b.b + c.b) * 0.055), 255)
+        end
+        draw(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, a.r, a.g, a.b, 255, b.r, b.g, b.b, 255, c.r, c.g, c.b, 255,
+            TXD, picture, a[4], a[5], 1.0, b[4], b[5], 1.0, c[4], c[5], 1.0)
     end
 
-    local grow = 0.3 + 0.7 * size
-    local eye = GetFinalRenderedCamCoord() - middle
-    local function along(axis) return eye.x * axis.x + eye.y * axis.y + eye.z * axis.z end
-    local er, ef, eu = along(right), along(forward), along(up) - LIFT
-
-    if eu > 0.05 then
-        local depth = DEPTH * size
-        ---Where something below the ground shows up on the surface, seen from the camera.
-        local function seen(p, down)
-            local t = eu / (eu + down)
-            return { er + (p[1] * grow - er) * t, ef + (p[2] * grow - ef) * t }
-        end
-        local function fill(points, shade)
-            points = clip(points, hole.edge, grow)
-            for i = 2, #points - 1 do triangle(points[1], 0.0, points[i], 0.0, points[i + 1], 0.0, EARTH, shade) end
-        end
-
-        local floor = {}
-        for i = 1, SIDES do floor[i] = seen(hole.edge[i], depth) end
-        fill(floor, 0.06)
-        for i = 1, SIDES do
-            local a, b = hole.edge[i], hole.edge[i % SIDES + 1]
-            -- only the walls that face the camera
-            if (b[1] - a[1]) * (ef - a[2] * grow) - (b[2] - a[2]) * (er - a[1] * grow) > 0 then
-                for band = 1, #BANDS - 1 do
-                    local top, bottom = BANDS[band] * depth, BANDS[band + 1] * depth
-                    fill({ seen(b, bottom), seen(a, bottom), seen(a, top), seen(b, top) }, (1.0 - band * 0.29) * hole.shade[i])
-                end
-            end
+    local eye = GetFinalRenderedCamCoord()
+    local ex, ey, ez = eye.x - mx, eye.y - my, eye.z - mz
+    local er, ef, eh = ex * rx + ey * ry + ez * rz, ex * fx + ey * fy + ez * fz, ex * ux + ey * uy + ez * uz - LIFT
+    local close = er * er + ef * ef + eh * eh < DETAIL_AT * DETAIL_AT
+    local function towards(t)
+        local a = t[1]
+        return (er - a[1]) * t[4] + (ef - a[2]) * t[5] + (eh - a[3]) * t[6] > 0
+    end
+    local function solid(picture, faces)
+        for i = 1, #faces do
+            local t = faces[i]
+            if towards(t) then triangle(picture, t[1], t[2], t[3]) end
         end
     end
 
-    -- the far bank first, then the near one
-    for pass = 1, 2 do
+    if not close then
+        solid('floor', hole.cover)
+    elseif eh > 0.05 then
+        -- the walls that face the camera, and the edges that can be in front of them, as lines
+        local rim, near, far, nearR, nearF, nearC = hole.rim, {}, {}, {}, {}, {}
         for i = 1, SIDES do
-            local n = i % SIDES + 1
-            local function at(list, k) return { list[k][1] * grow, list[k][2] * grow } end
-            local ci, cn = at(hole.crest, i), at(hole.crest, n)
-            local hi, hn = hole.crest[i][3] * size, hole.crest[n][3] * size
-            local other = at(pass == 1 and hole.edge or hole.foot, i)
-            local otherN = at(pass == 1 and hole.edge or hole.foot, n)
-            local low = pass == 1 and 0.0 or -LIFT - 0.02
-            local shade = hole.shade[i] * (pass == 1 and 0.7 or 1.0)
-            if pass == 1 then
-                triangle(other, low, ci, hi, cn, hn, BANK, shade)
-                triangle(other, low, cn, hn, otherN, low, BANK, shade * 0.9)
+            local a, b = rim[i], rim[i % SIDES + 1]
+            local lr, lf = a[2] - b[2], b[1] - a[1]
+            local lc = -lr * a[1] - lf * a[2]
+            if lr * er + lf * ef + lc > 0 then
+                far[#far + 1] = i
             else
-                triangle(ci, hi, other, low, otherN, low, BANK, shade)
-                triangle(ci, hi, otherN, low, cn, hn, BANK, shade * 0.9)
+                local n = #near + 1
+                near[n], nearR[n], nearF[n], nearC[n] = 1 << i, lr, lf, lc
             end
         end
+        local count, safeR, safeF = #near, hole.safe[1], hole.safe[2]
+        ---Where something below the ground shows up on the surface, seen from the camera.
+        local function seen(p)
+            local q = p.seen
+            if not q then
+                q = { 0.0, 0.0, 0.0, p[4], p[5], p[6], p[7] }
+                p.seen = q
+            end
+            if q.at ~= now then
+                local t = eh / (eh - p[3])
+                local r, f = er + (p[1] - er) * t, ef + (p[2] - ef) * t
+                q.at, q[1], q[2], q.x = now, r, f, nil
+                local beyond = 0
+                local sr2, sf2 = r * safeR, f * safeF
+                if sr2 * sr2 + sf2 * sf2 > 0.94 then -- the ellipse inside the outline needs no checking
+                    for e = 1, count do
+                        if nearR[e] * r + nearF[e] * f + nearC[e] < 0 then beyond = beyond | near[e] end
+                    end
+                end
+                q.beyond = beyond
+            end
+            return q
+        end
+        local function sunk(picture, a, b, c)
+            a, b, c = seen(a), seen(b), seen(c)
+            if a.beyond & b.beyond & c.beyond ~= 0 then return end -- hidden by one of the nearest sides
+            if a.beyond | b.beyond | c.beyond == 0 then return triangle(picture, a, b, c) end
+            local points = clip({ a, b, c }, rim, a.beyond | b.beyond | c.beyond)
+            for i = 2, #points - 1 do triangle(picture, points[1], points[i], points[i + 1]) end
+        end
+        local function below(picture, faces)
+            for i = 1, #faces do
+                local t = faces[i]
+                if towards(t) then sunk(picture, t[1], t[2], t[3]) end
+            end
+        end
+
+        for k = 1, #far do
+            local a, b = hole.wall[far[k]], hole.wall[far[k] % SIDES + 1]
+            for j = 1, #BANDS - 1 do
+                sunk('wall', b[j + 1], a[j + 1], a[j])
+                sunk('wall', b[j + 1], a[j], b[j])
+            end
+        end
+        below('floor', hole.floor)
+        for k = 1, #hole.fallen do below('floor', hole.fallen[k]) end
     end
+
+    -- the far side first, then the bank, then what lies in front of it
+    local function clods(behind)
+        for k = 1, #hole.clods do
+            local clod = hole.clods[k]
+            local hidden = (er - clod.at[1]) * clod.out[1] + (ef - clod.at[2]) * clod.out[2] < 0
+            if hidden == behind then solid('floor', clod.faces) end
+        end
+    end
+    if close then clods(true) end
+    solid('rim', hole.inner)
+    solid('rim', hole.outer)
+    if close then clods(false) end
 end
 
 return Hole

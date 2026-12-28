@@ -392,19 +392,23 @@ CreateThread(function()
                     if Scene.list[id] ~= scene then clear(scene) end -- removed while it was being built
                 end
                 if scene.built and rise(scene, math.min(GetFrameTime(), 0.05)) then sleep = 0 end
-                if scene.hole and scene.shown and distance < 40.0 then
-                    sleep = 0
-                    Hole.draw(scene.hole, scene, math.max(0.0, math.min(1.0, scene.shown / DUG)))
-                end
+                local glow = 0.0 -- what the lantern gives the painted earth, which the game does not light
                 if scene.light and distance < 35.0 then
                     sleep = 0
                     local now = GetGameTimer()
                     if now > (scene.darkUntil or 0) then
                         local flicker = 0.75 + 0.25 * math.sin(now / 90) * math.sin(now / 233) + (math.random() - 0.5) * 0.08
                         DrawLightWithRange(scene.lightAt.x, scene.lightAt.y, scene.lightAt.z, 255, 147, 58, 5.5, 2.6 * flicker)
+                        glow = flicker
                     elseif scene.darkUntil - now < 900 and math.random() < 0.35 then
                         DrawLightWithRange(scene.lightAt.x, scene.lightAt.y, scene.lightAt.z, 255, 147, 58, 4.0, 1.5)
+                        glow = 0.4
                     end
+                end
+                if scene.hole and scene.shown and distance < 40.0 then
+                    sleep = 0
+                    Hole.draw(scene.hole, scene, math.max(0.0, math.min(1.0, scene.shown / DUG)),
+                        math.max(0.0, math.min(1.0, (scene.shown - RISES) / (1.0 - RISES))), glow)
                 end
             elseif scene.built then
                 clear(scene)

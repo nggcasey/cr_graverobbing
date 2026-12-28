@@ -5,7 +5,7 @@ use_experimental_fxv2_oal 'yes'
 
 name 'cr_graverobbing'
 description 'Immersive grave robbing for Qbox, with things that do not want to be robbed'
-version '1.13.0'
+version '1.13.1'
 
 ox_lib 'locale'
 
@@ -35,6 +35,7 @@ files {
     'web/app.js',
     'web/sounds/*.ogg',
     'web/card/*',
+    'web/soil/*.png',
 }
 
 dependencies {

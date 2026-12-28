@@ -156,6 +156,7 @@ The admin panel, headstone inscriptions and item names are in English only. Aler
 - Every admin request checks the permission again on the server. Values are clamped, and items must exist in ox_inventory.
 - All requests are rate limited. Suspicious ones are written to the console and `lib.logger`. Set `strikesToKick` in `config/server.lua` to kick repeat offenders.
 - No networked entities are created, so strict entity lockdown can stay on.
+- The hole in the ground is painted on top of the grass, because scripts cannot cut the terrain. The soil comes from the pictures in `web/soil`, which can be swapped for others of the same size. It is drawn in full within 16 m, simply up to 40 m, and not at all beyond that.
 - Graves, bodies, tools and lanterns are sent only to players within 100 m, and the Vinewood Zombie and the reverend only to players within 60 m. Everybody else is sent nothing about them.
 
 Some things stay on the client and cannot be enforced: a cheater can time every scoop perfectly or ignore the scares. Neither gives extra loot beyond the normal limits.
