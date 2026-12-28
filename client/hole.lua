@@ -16,6 +16,7 @@ local LIFT = 0.035             -- above the grass, so small bumps do not poke th
 local DETAIL_AT = 16.0         -- metres; further away there are no loose clods, and the hole is just dark
 local LANTERN = { 0.75, 0.75, 0.32 }
 local NIGHT, DUSK, DAY = { 0.40, 0.41, 0.45 }, { 0.62, 0.58, 0.56 }, { 1.0, 0.98, 0.95 }
+local SNOW_LIGHT = { 1.12, 1.18, 1.28 } -- snow throws some of the sky back
 local WARM = { 1.75, 1.12, 0.62 }
 
 local TXD = 'cr_graverobbing_soil'
@@ -27,12 +28,26 @@ local function prepare()
     textured = false
     local txd = CreateRuntimeTxd(TXD)
     local all = true
-    for _, name in ipairs({ 'rim', 'wall', 'floor' }) do
+    for _, name in ipairs({ 'rim', 'wall', 'floor', 'rim_snow', 'wall_snow', 'floor_snow' }) do
         local made = CreateRuntimeTextureFromImage(txd, name, ('web/soil/%s.png'):format(name))
         all = all and made ~= nil and made ~= 0
     end
     textured = all
     if not all then lib.print.warn('the soil pictures in web/soil did not load, so graves are plain brown') end
+end
+
+local SNOWY = { [`XMAS`] = true, [`SNOW`] = true, [`SNOWLIGHT`] = true, [`BLIZZARD`] = true }
+local snow, checked = false, 0
+
+---True while there is snow on the ground, from the weather script when it says so and from the game otherwise.
+local function snowing()
+    local now = GetGameTimer()
+    if now >= checked then
+        checked = now + 2000
+        local weather = GlobalState.weather
+        snow = type(weather) == 'table' and weather.hasSnow == true or SNOWY[GetPrevWeatherTypeHashName()] == true
+    end
+    return snow
 end
 
 ---Same grave, same shape, for every player.
@@ -288,6 +303,11 @@ function Hole.draw(hole, scene, size, up, glow)
     local hour = GetClockHours()
     local sky = (hour >= 21 or hour < 5) and NIGHT or (hour >= 20 or hour < 7) and DUSK or DAY
     local sr, sg, sb = sky[1] * 255, sky[2] * 255, sky[3] * 255
+    local RIM, WALL, FLOOR = 'rim', 'wall', 'floor'
+    if snowing() then
+        RIM, WALL, FLOOR = 'rim_snow', 'wall_snow', 'floor_snow'
+        sr, sg, sb = sr * SNOW_LIGHT[1], sg * SNOW_LIGHT[2], sb * SNOW_LIGHT[3]
+    end
     local wr, wg, wb = WARM[1] * 255 * glow, WARM[2] * 255 * glow, WARM[3] * 255 * glow
 
     ---Position in the world and colour of a corner.
@@ -306,7 +326,7 @@ function Hole.draw(hole, scene, size, up, glow)
         if b.now ~= now then place(b) end
         if c.now ~= now then place(c) end
         if plain then
-            if picture == 'rim' and c[5] == 1.0 then return end -- the crumbs need their picture
+            if picture == RIM and c[5] == 1.0 then return end -- the crumbs need their picture
             return drawPlain(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z,
                 math.floor((a.r + b.r + c.r) * 0.11), math.floor((a.g + b.g + c.g) * 0.08), math.floor((a.b + b.b + c.b) * 0.055), 255)
         end
@@ -330,7 +350,7 @@ function Hole.draw(hole, scene, size, up, glow)
     end
 
     if not close then
-        solid('floor', hole.cover)
+        solid(FLOOR, hole.cover)
     elseif eh > 0.05 then
         -- the walls that face the camera, and the edges that can be in front of them, as lines
         local rim, near, far, nearR, nearF, nearC = hole.rim, {}, {}, {}, {}, {}
@@ -385,12 +405,12 @@ function Hole.draw(hole, scene, size, up, glow)
         for k = 1, #far do
             local a, b = hole.wall[far[k]], hole.wall[far[k] % SIDES + 1]
             for j = 1, #BANDS - 1 do
-                sunk('wall', b[j + 1], a[j + 1], a[j])
-                sunk('wall', b[j + 1], a[j], b[j])
+                sunk(WALL, b[j + 1], a[j + 1], a[j])
+                sunk(WALL, b[j + 1], a[j], b[j])
             end
         end
-        below('floor', hole.floor)
-        for k = 1, #hole.fallen do below('floor', hole.fallen[k]) end
+        below(FLOOR, hole.floor)
+        for k = 1, #hole.fallen do below(FLOOR, hole.fallen[k]) end
     end
 
     -- the far side first, then the bank, then what lies in front of it
@@ -398,12 +418,12 @@ function Hole.draw(hole, scene, size, up, glow)
         for k = 1, #hole.clods do
             local clod = hole.clods[k]
             local hidden = (er - clod.at[1]) * clod.out[1] + (ef - clod.at[2]) * clod.out[2] < 0
-            if hidden == behind then solid('floor', clod.faces) end
+            if hidden == behind then solid(FLOOR, clod.faces) end
         end
     end
     if close then clods(true) end
-    solid('rim', hole.inner)
-    solid('rim', hole.outer)
+    solid(RIM, hole.inner)
+    solid(RIM, hole.outer)
     if close then clods(false) end
 end
 
