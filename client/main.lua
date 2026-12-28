@@ -643,8 +643,11 @@ local function approachBody(away)
     if not body then return end
     local _, right = Scene.basis(State.session.heading)
     local x, y = at.x - right.x * 0.7, at.y - right.y * 0.7
-    if away then x, y = Selfie.spot(body, x, y) end
-    return walkTo(x, y, at.z, away and vec3(x - right.x * 5.0, y - right.y * 5.0, at.z) or at) < 2.0
+    if not away then return walkTo(x, y, at.z, at) < 2.0 end
+    local way
+    x, y, way = Selfie.spot(body, x, y)
+    way = way or -right
+    return walkTo(x, y, at.z, vec3(x + way.x * 5.0, y + way.y * 5.0, at.z)) < 2.0
 end
 
 local function friskBody()
