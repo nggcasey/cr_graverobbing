@@ -8,7 +8,7 @@
 
     Points are { r, f, h }: metres right, forward and up from the middle of the plot, lined up with its slope.
 ]]
-local Hole = {}
+local Hole = { spare = 0 } -- spare: triangles that other things drawn right now need
 
 local SIDES, DEPTH = 20, 1.1   -- SIDES has to be even
 local REST = 0.1               -- the gap around the coffin once it is up, this far below the grass at its deepest
@@ -17,7 +17,7 @@ local LIFT = 0.035             -- above the grass, so small bumps do not poke th
 local DETAIL_AT = 16.0         -- metres; further away there are no loose clods, and the hole is just dark
 -- The game keeps every triangle that scripts draw in one list of a fixed size and does not check for the end of it. Drawing
 -- too many overwrites the game's own memory and crashes it. The real size is not documented, so stay far below what has worked.
-local MOST = 400               -- triangles in one picture, for all graves together
+local MOST = 400               -- triangles in one picture, for all graves and crucifixes together
 local BANK = 210               -- of those, kept for the bank and for a second grave; loose clods in the hole are left out first
 local LANTERN = { 0.75, 0.75, 0.32 }
 local NIGHT, DUSK, DAY = { 0.40, 0.41, 0.45 }, { 0.62, 0.58, 0.56 }, { 1.0, 0.98, 0.95 }
@@ -382,7 +382,7 @@ local left, pictured = MOST, -1
 ---How many triangles may still be drawn in this picture.
 local function budget()
     local current = GetFrameCount()
-    if current ~= pictured then pictured, left = current, MOST end
+    if current ~= pictured then pictured, left = current, MOST - Hole.spare end
     return left
 end
 Hole.budget = budget
@@ -528,11 +528,11 @@ function Hole.draw(hole, scene, size, dug, up, glow, nearest)
             end
         end
         below(FLOOR, hole.floor)
-        for k = 1, left > BANK and #hole.fallen or 0 do below(FLOOR, hole.fallen[k]) end
+        for k = 1, #hole.fallen do if left <= BANK then break end below(FLOOR, hole.fallen[k]) end
     end
 
     solid(FLOOR, hole.bed)
-    for k = 1, left > BANK and #hole.risen or 0 do solid(FLOOR, hole.risen[k]) end
+    for k = 1, #hole.risen do if left <= BANK then break end solid(FLOOR, hole.risen[k]) end
 
     -- the far side first, then the bank, then what lies in front of it
     local function clods(behind)

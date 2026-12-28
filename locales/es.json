@@ -64,6 +64,8 @@
   "dead_text_5": "mándame la foto. te he enviado $%d. sé dónde duermes",
   "dead_text_6": "$%d. por favor, déjame como me encontraste",
   "cross_quiet": "~c~No pasa nada. Es como si esperara a alguien.",
+  "cross_silly": "~c~Todos te ven. Nadie sabe adónde mirar.",
+  "cross_lower": "Pulsa ~INPUT_VEH_DUCK~ para bajar el crucifijo",
   "cross_broke": "~r~La plata se ennegrece y se deshace entre tus dedos.",
   "hint_cross_found": "~c~La plata está helada. Tira en dirección contraria a las tumbas, como si no se llevaran bien.",
   "hint_cross_carried": "~c~Algo de plata te quema de frío en el bolsillo. Quiere que lo vean.",

@@ -7,6 +7,7 @@ return {
     risen = false,     -- that something is zombies
     talking = false,   -- the Vinewood Zombie has the player's attention, and the E and G keys
     cross = false,     -- holding up a crucifix
+    warding = -1000,   -- game time at which it last held a zombie back
     afflicted = false, -- hallucinating until treated
     placing = false,   -- admin placement tool is open
     cemetery = nil,    ---@type table? cemetery the player is standing in

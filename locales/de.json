@@ -64,6 +64,8 @@
   "dead_text_5": "schick mir das foto. ich hab dir $%d geschickt. ich weiß, wo du schläfst",
   "dead_text_6": "$%d. leg mich bitte wieder so hin, wie du mich gefunden hast",
   "cross_quiet": "~c~Nichts passiert. Es fühlt sich an, als würde es auf jemanden warten.",
+  "cross_silly": "~c~Alle können dich sehen. Niemand weiß, wohin mit dem Blick.",
+  "cross_lower": "Drücke ~INPUT_VEH_DUCK~, um das Kruzifix zu senken",
   "cross_broke": "~r~Das Silber wird schwarz und zerbröselt zwischen deinen Fingern.",
   "hint_cross_found": "~c~Das Silber ist eiskalt. Es zieht von den Gräbern weg, als könnten sie sich nicht leiden.",
   "hint_cross_carried": "~c~Etwas Silbernes in deiner Tasche brennt vor Kälte. Es will gesehen werden.",

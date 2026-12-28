@@ -441,7 +441,7 @@ function renderGuide() {
       `**Limits:** the same grave can be robbed again after ${g.graveCooldown} minutes. ${g.hourlyLimit ? `Each player gets ${g.hourlyLimit} coffins an hour.` : 'There is no hourly limit.'} Restarting the script clears the grave cooldowns.`,
     ]],
     ['Secrets players should find out for themselves', [
-      '**Zombies** run from a silver crucifix, which turns up in graves. Use it and face them until they fall apart.',
+      '**Zombies** run from a silver crucifix, which turns up in graves. Use it and face them until they fall apart. It can be held up at any time, but it only glows and works on zombies. Everyone else just sees somebody waving a crucifix.',
       '**Ghosts** cannot be shot. Hold a flashlight beam on them, or outrun them.',
       `**The Vinewood Zombie** sometimes climbs out and offers therapy for $20. ${s.w_actor ? `His weight among the big scares is ${s.w_actor}.` : 'His weight is 0, so he never appears.'}`,
       '**If they pay him,** they get a vision of the bench on the hill. A wallet is under it, and only they can see it.',

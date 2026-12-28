@@ -64,6 +64,8 @@
   "dead_text_5": "envoie-moi la photo. je t'ai envoyé $%d. je sais où tu dors",
   "dead_text_6": "$%d. remets-moi comme tu m'as trouvé, s'il te plaît",
   "cross_quiet": "~c~Rien ne se passe. On dirait qu'il attend quelqu'un.",
+  "cross_silly": "~c~Tout le monde te voit. Personne ne sait où regarder.",
+  "cross_lower": "Appuie sur ~INPUT_VEH_DUCK~ pour baisser le crucifix",
   "cross_broke": "~r~L'argent noircit et s'effrite entre tes doigts.",
   "hint_cross_found": "~c~L'argent est glacé. Il s'écarte des tombes, comme s'ils ne s'entendaient pas.",
   "hint_cross_carried": "~c~Un objet en argent te brûle de froid dans la poche. Il veut être vu.",

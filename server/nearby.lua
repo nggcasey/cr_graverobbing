@@ -9,6 +9,7 @@
 ---@field forget number players further away than this are told to forget it
 ---@field keep? number player who is always told, however far they run
 ---@field skip? number player who is never told
+---@field follow? number player it moves along with
 ---@field arrive? fun(id: number) somebody came close
 ---@field depart? fun(id: number) somebody went away
 ---@field seen? table<number, boolean> filled in here
@@ -34,6 +35,13 @@ end
 
 ---@param quiet? number leaves this player out of arrive(), because the caller is telling them already
 local function refresh(thing, players, quiet)
+    if thing.follow then
+        local ped = GetPlayerPed(thing.follow)
+        if ped and ped ~= 0 then
+            local at = GetEntityCoords(ped)
+            thing.x, thing.y, thing.z = at.x, at.y, at.z
+        end
+    end
     local seen, before = {}, thing.seen or {}
     local spot = vec3(thing.x, thing.y, thing.z)
     for i = 1, #players do

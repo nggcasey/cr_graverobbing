@@ -64,6 +64,8 @@
   "dead_text_5": "me manda a foto. já enviei $%d. eu sei onde você dorme",
   "dead_text_6": "$%d. por favor, me deixe do jeito que me encontrou",
   "cross_quiet": "~c~Nada acontece. Parece que ele está esperando alguém.",
+  "cross_silly": "~c~Todo mundo está vendo você. Ninguém sabe para onde olhar.",
+  "cross_lower": "Pressione ~INPUT_VEH_DUCK~ para baixar o crucifixo",
   "cross_broke": "~r~A prata escurece e se desfaz entre os seus dedos.",
   "hint_cross_found": "~c~A prata está gelada. Ela se afasta dos túmulos, como se não se dessem bem.",
   "hint_cross_carried": "~c~Algo de prata no seu bolso queima de tão frio. Quer ser visto.",

@@ -74,7 +74,7 @@ Remove the old folder, change `ensure graverobbing` to `ensure cr_graverobbing`,
 - **The body:** press G at the open coffin to lift it out, then G again to check underneath. Use ox_target on the body to frisk it or take a selfie with it. Every one of these is a gamble: it either pays or punishes, and frisking pays best. The selfie always ends badly for your nerves. It either causes trouble or earns a text from the dead, with money sent to the robber's bank. The text goes through npwd when it is running, and shows on screen otherwise.
 - **Searching:** hold E. After each search you can walk away or go deeper. Going deeper means better loot, more dread and more chance of a witness.
 - If something attacks, you are free to fight or run. Come back to the grave afterwards and carry on.
-- **Zombies** run from a silver crucifix. Use it from the inventory and face them until they fall apart. Players are only given hints about this, and the hints stop once they have done it.
+- **Zombies** run from a silver crucifix. Use it from the inventory and face them until they fall apart. It can be held up at any time, and players nearby see it, but it only glows and works when there are zombies. X, or using it again, lowers it. Players are only given hints about this, and the hints stop once they have done it.
 - **Ghosts** cannot be shot. Hold a flashlight beam on them, or outrun them.
 
 ### The Vinewood Zombie
@@ -107,7 +107,7 @@ A visitor guide to Hill Valley Cemetery to give to players. It hints at loot and
 |---|---|
 | The grave, coffin, body, tools and lantern, within 100 m | Zombies, ghosts, jump scares and whispers |
 | The Vinewood Zombie and the reverend, with their voices, within 60 m | Hallucinations and whatever follows them home |
-| The light of the blessing | The vision, the wallet and the markers |
+| The light of the blessing, and a crucifix being held up | The vision, the wallet and the markers |
 
 ## Admin
 

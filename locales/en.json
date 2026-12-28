@@ -64,6 +64,8 @@
   "dead_text_5": "send me the photo. i have sent you $%d. i know where you sleep",
   "dead_text_6": "$%d. please put me back how you found me",
   "cross_quiet": "~c~Nothing happens. It feels like it is waiting for someone.",
+  "cross_silly": "~c~Everyone can see you. Nobody knows where to look.",
+  "cross_lower": "Press ~INPUT_VEH_DUCK~ to lower the crucifix",
   "cross_broke": "~r~The silver turns black and crumbles between your fingers.",
   "hint_cross_found": "~c~The silver is ice cold. It pulls away from the graves, as if they don't get along.",
   "hint_cross_carried": "~c~Something silver in your pocket is burning cold. It wants to be seen.",

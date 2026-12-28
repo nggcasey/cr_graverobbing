@@ -447,7 +447,9 @@ local function warded(it, afraid)
     local dx, dy = it.x - me.x, it.y - me.y
     local distance = math.sqrt(dx * dx + dy * dy)
     if distance > (afraid and 22.0 or 13.0) then return false end
-    return distance < 1.5 or (dx * forward.x + dy * forward.y) / distance > 0.4
+    local held = distance < 1.5 or (dx * forward.x + dy * forward.y) / distance > 0.4
+    if held then State.warding = GetGameTimer() end
+    return held
 end
 
 local function runZombie(spot, over)

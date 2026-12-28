@@ -64,6 +64,8 @@
   "dead_text_5": "mandami la foto. ti ho inviato $%d. so dove dormi",
   "dead_text_6": "$%d. rimettimi come mi hai trovato, per favore",
   "cross_quiet": "~c~Non succede niente. Sembra che stia aspettando qualcuno.",
+  "cross_silly": "~c~Ti vedono tutti. Nessuno sa dove guardare.",
+  "cross_lower": "Premi ~INPUT_VEH_DUCK~ per abbassare il crocifisso",
   "cross_broke": "~r~L'argento annerisce e si sbriciola tra le tue dita.",
   "hint_cross_found": "~c~L'argento è gelido. Si tira indietro dalle tombe, come se non andassero d'accordo.",
   "hint_cross_carried": "~c~Qualcosa d'argento nella tua tasca brucia dal freddo. Vuole farsi vedere.",
