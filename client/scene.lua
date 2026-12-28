@@ -170,10 +170,10 @@ local function clear(scene)
         FX.delete(scene[key])
         scene[key] = nil
     end
-    scene.built, scene.coffinModel, scene.shown, scene.speed, scene.up, scene.hole = false, nil, nil, nil, nil, nil
+    scene.built, scene.coffinModel, scene.shown, scene.speed, scene.up, scene.hole, scene.loose, scene.widest = false, nil, nil, nil, nil, nil, nil, nil
 end
 
-local SINK = 0.05        -- how deep the finished coffin sits in the grass, so no edge shows a gap
+local SINK = 0.06        -- how deep the finished coffin sits in the grass, so no edge shows a gap
 local RISE_TIME = 0.55   -- seconds; higher is slower and softer
 local REACH_LONG, REACH_WIDE = 0.85, 0.35
 
@@ -208,7 +208,7 @@ local function survey(scene)
     scene.pitch, scene.roll = math.deg(pitch), math.deg(-math.asin(right.z / math.cos(pitch)))
 end
 
-local DUG, RISES = 0.4, 0.25 -- the hole is finished at this much progress, and the coffin starts to come up at this much
+local DUG, RISES = 0.5, 0.5 -- the hole is finished at this much progress, and the coffin starts to come up at this much
 
 ---Moves the coffin and the dirt pile to a point between buried (0) and fully up (1).
 local function lift(scene, amount)
@@ -224,6 +224,19 @@ local function lift(scene, amount)
         local height = math.min(scene.pileTop, 0.5) * (0.12 + amount * 0.88)
         SetEntityCoordsNoOffset(scene.pile, scene.pileSpot.x, scene.pileSpot.y, scene.pileGround - scene.pileTop + height, false, false, false)
     end
+end
+
+---The sides give way: earth slides back in, with a cloud of dirt and the sound of it.
+local function slide(scene)
+    local x, y, z, right, forward = scene.data.x, scene.data.y, scene.ground, scene.right, scene.forward
+    CreateThread(function()
+        for i, side in ipairs({ { 0.4, 0.5 }, { -0.4, -0.3 }, { 0.1, -0.9 }, { -0.3, 0.8 } }) do
+            local at = vec3(x, y, z) + right * side[1] + forward * side[2]
+            if i % 2 == 1 then FX.sound('dirt', { coords = at, range = 22.0, volume = 0.9, rate = 0.7 + i * 0.05 }) end
+            FX.burst('scr_reburials', 'scr_burial_dirt', at.x, at.y, at.z + 0.1, 0.8)
+            Wait(170)
+        end
+    end)
 end
 
 ---Eases towards the current progress without ever changing speed suddenly.
@@ -254,6 +267,7 @@ local function pose(scene)
     if not scene.up then survey(scene) end
     local ground = scene.ground
 
+    local caved = scene.built and (data.loose or 0) > (scene.loose or 0)
     scene.target = data.opened and 1.0 or data.progress
     scene.shown, scene.speed, scene.settled = scene.shown or scene.target, scene.speed or 0.0, false
 
@@ -293,6 +307,9 @@ local function pose(scene)
         end
     end
     lift(scene, scene.shown)
+    if scene.hole then Hole.cave(scene.hole, data.loose or 0, scene.built) end
+    if caved then slide(scene) end
+    scene.loose = data.loose
 
     if data.body and not scene.body then
         -- laid out beside the coffin, on the side the robber works from
@@ -407,7 +424,9 @@ CreateThread(function()
                 end
                 if scene.hole and scene.shown and distance < 40.0 then
                     sleep = 0
-                    Hole.draw(scene.hole, scene, math.max(0.0, math.min(1.0, scene.shown / DUG)),
+                    -- the hole stays as wide as it has ever been; only how deep it is can go back
+                    scene.widest = math.max(scene.widest or (scene.data.loose and scene.data.peak) or 0.0, scene.shown)
+                    Hole.draw(scene.hole, scene, math.max(0.0, math.min(1.0, scene.widest / DUG)), math.max(0.0, math.min(1.0, scene.shown / DUG)),
                         math.max(0.0, math.min(1.0, (scene.shown - RISES) / (1.0 - RISES))), glow)
                 end
             elseif scene.built then

@@ -11,7 +11,8 @@
 local Hole = {}
 
 local SIDES, DEPTH = 24, 1.1   -- SIDES has to be even
-local REST = 0.3               -- the earth the coffin stands on once it is up, this far below the grass
+local REST = 0.1               -- the gap around the coffin once it is up, this far below the grass at its deepest
+local SLIDE, CLEAR = 1300, 500 -- ms for a cave-in, and for shovelling it out again
 local LIFT = 0.035             -- above the grass, so small bumps do not poke through
 local DETAIL_AT = 16.0         -- metres; further away there are no loose clods, and the hole is just dark
 local LANTERN = { 0.75, 0.75, 0.32 }
@@ -88,7 +89,41 @@ end
 function Hole.new(x, y, halfWide, halfLong)
     prepare()
     local seed = math.floor(x * 10) % 97 + math.floor(y * 10) % 89
-    return { seed = seed, wide = halfWide + 0.13, long = halfLong + 0.13, edge = outline(halfWide + 0.13, halfLong + 0.13) }
+    return { seed = seed, wide = halfWide + 0.13, long = halfLong + 0.13, edge = outline(halfWide + 0.13, halfLong + 0.13),
+        foot = { (halfWide + 0.015) / (halfWide + 0.13), (halfLong + 0.015) / (halfLong + 0.13) }, limit = DEPTH, mess = 0.0, loose = 0 }
+end
+
+---Earth slides back in, or is shovelled out again. The outline of the hole stays as it is.
+---@param loose integer cave-ins since the last clean scoop
+---@param watched boolean false when it had already happened before the player got here
+function Hole.cave(hole, loose, watched)
+    if loose == hole.loose then return end
+    local caved = loose > hole.loose
+    hole.loose = loose
+    local limit = loose > 0 and math.max(0.12, 0.42 - loose * 0.12) or DEPTH
+    if caved then limit = math.min(limit, hole.depth or limit) end
+    hole.move = { limit = hole.limit, mess = hole.mess, toLimit = limit, toMess = loose > 0 and 1.0 or 0.0, caved = caved,
+        at = GetGameTimer() - (watched and 0 or SLIDE), ms = caved and SLIDE or CLEAR }
+    -- it starts from where the floor is, not from where it could be
+    if caved and hole.depth then hole.move.limit = math.min(hole.limit, hole.depth) end
+end
+
+local function eased(t)
+    t = math.max(0.0, math.min(1.0, t))
+    return t * t * (3.0 - 2.0 * t)
+end
+
+---Moves a cave-in along.
+---@return boolean moving
+local function slump(hole)
+    local move = hole.move
+    if not move then return false end
+    local t = (GetGameTimer() - move.at) / move.ms
+    hole.limit = move.limit + (move.toLimit - move.limit) * eased(t)
+    hole.mess = move.mess + (move.toMess - move.mess) * eased(t * 1.8) -- the sides go first
+    hole.falls = move.caved and t < 1.0 and t or nil
+    if t >= 1.0 then hole.move = nil end
+    return true
 end
 
 local function face(list, a, b, c)
@@ -128,8 +163,10 @@ local BANDS = { 0.0, 0.25, 0.58, 1.0 }        -- the walls, downwards
 ---Works out every corner for a hole dug this far.
 ---@param size number 0 is untouched grass, 1 is fully dug
 ---@param depth number metres down to the floor
-local function shape(hole, size, depth)
-    hole.size, hole.depth = size, depth
+---@param opened boolean the lid is off, so nothing may stick up inside the coffin
+local function shape(hole, size, depth, opened)
+    hole.size, hole.depth, hole.opened = size, depth, opened
+    local mess = hole.mess
     local seed, grow = hole.seed, 0.3 + 0.7 * size
     local edge, out = {}, {}
     for i = 1, SIDES do edge[i] = { hole.edge[i][1] * grow, hole.edge[i][2] * grow } end
@@ -152,7 +189,7 @@ local function shape(hole, size, depth)
             local rough = noise(seed, i * 7 + j)
             local off = (STEPS[j] + ((j == 2 or j == 3) and (rough - 0.5) * 0.07 or 0.0)) * (0.5 + 0.5 * size)
             local high = j == 1 and 0.0 or j == 2 and 0.045 + rough * 0.05 or j == 3 and 0.06 + rough * 0.09 or j == 4 and 0.015 + rough * 0.04 or 0.012 - LIFT
-            bank[i][j] = { edge[i][1] + out[i][1] * off, edge[i][2] + out[i][2] * off, j == #STEPS and high or high * size, 0.0, STRIP[j] }
+            bank[i][j] = { edge[i][1] + out[i][1] * off, edge[i][2] + out[i][2] * off, j == #STEPS and high or high * size * (1.0 - 0.3 * mess), 0.0, STRIP[j] }
         end
     end
     hole.inner, hole.outer = {}, {}
@@ -181,12 +218,14 @@ local function shape(hole, size, depth)
     -- the walls: { r, f, h, u, v, lantern, shade }, a little uneven below the edge
     local covered = 1.0 - 0.35 * hole.up -- the coffin keeps the light out
     local function gloom(down) return (1.0 - 0.6 * (down / DEPTH) ^ 0.8) * covered end
-    local wall = {}
+    local wall, deep = {}, {}
     for i = 1, SIDES do
         wall[i] = {}
+        -- what came off the walls lies against them
+        deep[i] = depth - mess * math.min(depth * 0.6, 0.05 + noise(seed, i // 3 + 600) * 0.16 + noise(seed, i + 620) * 0.05)
         for j = 1, #BANDS do
-            local down = BANDS[j] * depth
-            local bulge = (j == 2 or j == 3) and noise(seed, i * 5 + j + 200) * 0.05 or 0.0
+            local down = BANDS[j] * deep[i]
+            local bulge = (j == 2 or j == 3) and noise(seed, i * 5 + j + 200) * (0.05 + 0.05 * mess) * math.min(1.0, depth * 3.0) or 0.0
             local r, f = edge[i][1] - out[i][1] * bulge, edge[i][2] - out[i][2] * bulge
             local dark = gloom(down) * (0.85 + noise(seed, i * 11 + j) * 0.3)
             wall[i][j] = { r, f, -down, round(i - 1), down / DEPTH, lit(r, f, -down, -out[i][1], -out[i][2], 0.0) * dark, dark }
@@ -194,26 +233,44 @@ local function shape(hole, size, depth)
     end
     hole.wall = wall
 
-    -- the floor: loose earth, heaped up towards the middle
-    local rings, half = { {}, {} }, SIDES / 2
-    local function ground(r, f, up, i)
-        local down = depth - up
-        local dark = gloom(down) * (0.85 + noise(seed, i + 300) * 0.3)
-        return { r, f, -down, 0.5 + r / hole.wide * 0.48, 0.5 + f / hole.long * 0.48, lit(r, f, -down, 0.0, 0.0, 1.0) * dark, dark }
+    -- The floor: loose earth, heaped up towards the middle. When the coffin comes up the earth comes with it, first to
+    -- the height of the grass and then a little higher, banked up against its sides so that it never seems to hover.
+    local full = eased(hole.full)
+    local banked = full >= 1.0 and eased((hole.up - 0.12) / 0.12) or 0.0
+    local half = SIDES / 2
+    local function ground(r, f, h, i)
+        local dark = gloom(math.max(0.0, -h)) * (0.85 + noise(seed, i + 300) * 0.3)
+        -- the picture is laid over the slope, or it would smear where the earth is steep
+        local rise = h > 0.0 and h * 1.4 or 0.0
+        return { r, f, h, 0.5 + (r / hole.wide + (r < 0 and rise or -rise)) * 0.42, 0.5 + (f / hole.long + (f < 0 and rise or -rise)) * 0.42, lit(r, f, h, 0.0, 0.0, 1.0) * dark, dark }
     end
-    for i = 1, SIDES do rings[1][i] = ground(edge[i][1], edge[i][2], 0.0, i) end
+    local function between(a, b, t) return a + (b - a) * t end
+    local rim, lip, foot, inside = {}, {}, {}, {}
+    local footR, footF = hole.foot[1], hole.foot[2]
+    local inner = opened and 0.93 or 0.8
+    for i = 1, SIDES do rim[i] = ground(edge[i][1], edge[i][2], -deep[i], i) end
     for i = 1, half do
-        local p = edge[i * 2 - 1]
-        rings[2][i] = ground(p[1] * 0.55, p[2] * 0.6, (0.03 + noise(seed, i + 320) * 0.07) * size, i + 40)
+        local p, n1, n2 = edge[i * 2 - 1], noise(seed, i + 320), noise(seed, i + 340)
+        local rough = math.min(depth * 0.5, (0.02 + n1 * 0.05) * size + mess * n2 * 0.13)
+        lip[i] = ground(p[1] * between(0.8, (1.0 + footR) / 2, full), p[2] * between(0.88, (1.0 + footF) / 2, full), between(-depth + rough, 0.0, full), i + 40)
+        rough = math.min(depth * 0.5, (0.03 + n2 * 0.07) * size + mess * n1 * 0.08)
+        local h = between(-depth + rough, 0.0, full)
+        foot[i] = ground(p[1] * between(0.5, footR, full), p[2] * between(0.55, footF, full), h + banked * (0.035 + n1 * 0.04 + mess * n2 * 0.05), i + 60)
+        inside[i] = ground(p[1] * between(0.25, footR * inner, full), p[2] * between(0.3, footF * inner, full), h, i + 80)
     end
-    local middle = ground(0.0, 0.0, 0.09 * size, 80)
-    hole.floor = {}
+    local middle = ground(0.0, 0.0, between(-depth + math.min(depth * 0.5, 0.08 * size), 0.0, full), 100)
+    hole.floor, hole.bed = {}, {}
+    local above = banked > 0.0 and hole.bed or hole.floor
     for i = 1, half do
-        local n, a, b, c = i % half + 1, rings[1][i * 2 - 1], rings[1][i * 2], rings[1][i * 2 % SIDES + 1]
-        face(hole.floor, a, b, rings[2][i])
-        face(hole.floor, b, rings[2][n], rings[2][i])
-        face(hole.floor, b, c, rings[2][n])
-        face(hole.floor, rings[2][i], rings[2][n], middle)
+        local n, a, b, c = i % half + 1, rim[i * 2 - 1], rim[i * 2], rim[i * 2 % SIDES + 1]
+        face(hole.floor, a, b, lip[i])
+        face(hole.floor, b, lip[n], lip[i])
+        face(hole.floor, b, c, lip[n])
+        face(above, lip[i], lip[n], foot[n])
+        face(above, lip[i], foot[n], foot[i])
+        face(above, foot[i], foot[n], inside[n])
+        face(above, foot[i], inside[n], inside[i])
+        face(above, inside[i], inside[n], middle)
     end
 
     -- what is left of the inside from far away
@@ -232,10 +289,31 @@ local function shape(hole, size, depth)
         local p, big = bank[i][j], (0.022 + noise(seed, k + 460) ^ 2 * 0.05) * (0.4 + 0.6 * size)
         hole.clods[k] = { out = out[i], at = p, faces = lump(seed + k, p[1], p[2], p[3] + big * 0.35, big, 1.0) }
     end
+    -- above the grass they are drawn as they are, below it through the hole
+    hole.risen = {}
+    local function drop(seedling, r, f, h, big)
+        local list = h > 0.0 and hole.risen or hole.fallen
+        list[#list + 1] = lump(seedling, r, f, h, big, gloom(math.max(0.0, -h)))
+    end
     for k = 1, 8 do
-        local p, t = edge[math.floor(noise(seed, k + 500) * SIDES) + 1], 0.45 + noise(seed, k + 520) * 0.42
-        local big = (0.025 + noise(seed, k + 540) * 0.045) * (0.4 + 0.6 * size)
-        hole.fallen[k] = lump(seed + k + 50, p[1] * t, p[2] * t, -depth + 0.03 + big * 0.5, big, gloom(depth))
+        local p, t = edge[math.floor(noise(seed, k + 500) * SIDES) + 1], between(0.45 + noise(seed, k + 520) * 0.42, 0.95, full)
+        local big = (0.025 + noise(seed, k + 540) * 0.045) * (0.4 + 0.6 * size) * (1.0 - 0.4 * full)
+        drop(seed + k + 50, p[1] * t, p[2] * t, between(-depth, 0.0, full) + 0.03 + big * 0.5, big)
+    end
+    -- the ones a cave-in brings down: off the bank, over the edge, and they stay until they are shovelled out
+    if mess > 0.0 then
+        for k = 1, 18 do
+            local i = math.floor(noise(seed, k + 700) * SIDES) + 1
+            local p, rest = edge[i], between(0.5 + noise(seed, k + 720) * 0.4, 0.93 + noise(seed, k + 720) * 0.06, full)
+            local big = (0.035 + noise(seed, k + 740) ^ 2 * 0.075) * (hole.falls and 1.0 or mess) * (1.0 - 0.35 * full)
+            local t = hole.falls and (hole.falls - noise(seed, k + 760) * 0.55) / 0.45 or 1.0
+            if t > 0.0 and big > 0.004 then
+                t = math.min(1.0, t)
+                local bottom = between(-depth, 0.0, full) + 0.04 + big * 0.5
+                local along = between(1.14, rest, t)
+                drop(seed + k + 80 + (t < 1.0 and math.floor(t * 9) or 9), p[1] * along, p[2] * along, between(0.1, bottom, t * t) + (1.0 - t) * t * 0.12, big)
+            end
+        end
     end
 end
 
@@ -285,14 +363,24 @@ end
 local frame = 0 -- corners are shared, so each is worked out once per picture
 
 ---@param scene table a surveyed grave: ground, right, forward, up
----@param size number 0 is untouched grass, 1 is fully dug
+---@param size number how wide it is, 0 is untouched grass, 1 is fully dug
+---@param dug number how deep it is, 0 to 1
 ---@param up number how far the coffin has come out, 0 to 1
 ---@param glow number brightness of the lantern, 0 when it is out
-function Hole.draw(hole, scene, size, up, glow)
+function Hole.draw(hole, scene, size, dug, up, glow)
     if size <= 0.02 then return end
-    if hole.size ~= size or hole.up ~= up then
-        hole.up = up
-        shape(hole, size, DEPTH * size * (1.0 - up) + REST * size * up)
+    local moving, opened = slump(hole), scene.data.opened == true
+    -- the earth follows the coffin up and down, but never in one jump
+    local wanted = math.min(1.0, up / 0.12)
+    local before = hole.full or wanted
+    local most = math.min(0.05, GetFrameTime()) * 1.7
+    hole.full = before + math.max(-most, math.min(most, wanted - before))
+    moving = moving or hole.full ~= before
+    if moving or hole.size ~= size or hole.dug ~= dug or hole.up ~= up or hole.opened ~= opened then
+        hole.up, hole.dug = up, dug
+        local full = eased(hole.full)
+        local depth = math.max(0.14 * size, DEPTH * dug) * (1.0 - full) + REST * size * full
+        shape(hole, size, math.min(depth, hole.limit), opened)
     end
     frame = frame + 1
 
@@ -402,6 +490,7 @@ function Hole.draw(hole, scene, size, up, glow)
             end
         end
 
+        solid(FLOOR, hole.cover) -- shadow behind it all, so no grass shows through the cracks
         for k = 1, #far do
             local a, b = hole.wall[far[k]], hole.wall[far[k] % SIDES + 1]
             for j = 1, #BANDS - 1 do
@@ -411,6 +500,11 @@ function Hole.draw(hole, scene, size, up, glow)
         end
         below(FLOOR, hole.floor)
         for k = 1, #hole.fallen do below(FLOOR, hole.fallen[k]) end
+    end
+
+    if close then
+        solid(FLOOR, hole.bed)
+        for k = 1, #hole.risen do solid(FLOOR, hole.risen[k]) end
     end
 
     -- the far side first, then the bank, then what lies in front of it

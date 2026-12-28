@@ -89,7 +89,7 @@ end
 local function described(scene)
     return {
         id = scene.id, x = scene.x, y = scene.y, z = scene.z, heading = scene.heading,
-        progress = scene.progress, opened = scene.opened, body = scene.body, tool = scene.tool, owner = scene.tool and scene.owner or nil,
+        progress = scene.progress, peak = scene.peak, loose = scene.loose, opened = scene.opened, body = scene.body, tool = scene.tool, owner = scene.tool and scene.owner or nil,
     }
 end
 
@@ -365,12 +365,15 @@ function Sessions.scoop(src, token, clean)
         if lost > 0 then
             session.done = session.done - lost
             session.scene.progress = session.done / general.scoops
+            session.scene.loose = (session.scene.loose or 0) + 1 -- cave-ins since the last clean scoop
             sendScene(session.scene)
         end
         maybeAlert(session, Store.settings.police.noiseChance, 'noise')
     else
         session.done = session.done + 1
         session.scene.progress = math.min(1.0, session.done / general.scoops)
+        session.scene.peak = math.max(session.scene.peak or 0.0, session.scene.progress) -- the hole never gets narrower again
+        session.scene.loose = nil
         sendScene(session.scene)
     end
 
