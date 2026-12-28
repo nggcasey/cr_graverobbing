@@ -74,6 +74,25 @@ RegisterNUICallback('preview', function(body, reply)
     State.busy = false
 end)
 
+-- Films the showcase videos. Loaded the first time an admin opens that page, because nobody else needs it.
+RegisterNUICallback('showcase', function(body, reply)
+    local Showcase = require 'client.showcase.shoot'
+    if body.action == 'info' then return reply(Showcase.info()) end
+    if body.action == 'options' then return reply(Showcase.setOptions(body.options)) end
+    if body.action == 'grave' then return reply({ grave = Showcase.chooseGrave() }) end
+    reply({})
+    if State.session or State.threat or State.busy or State.talking or State.placing then
+        return Showcase.tell('Finish what you are doing first.', 'error')
+    end
+    closePanel()
+    CreateThread(function()
+        Wait(500)
+        if body.action == 'film' then return Showcase.film(body.video, body.scene) end -- the panel stays shut, or it would be in the recording
+        Showcase.look()
+        openPanel()
+    end)
+end)
+
 --------------------------------------------------------------------------------
 -- Placement tool
 --------------------------------------------------------------------------------

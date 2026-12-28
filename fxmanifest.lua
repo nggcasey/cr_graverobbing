@@ -5,7 +5,7 @@ use_experimental_fxv2_oal 'yes'
 
 name 'cr_graverobbing'
 description 'Immersive grave robbing for Qbox, with things that do not want to be robbed'
-version '1.16.0'
+version '1.17.0'
 
 ox_lib 'locale'
 
@@ -27,12 +27,16 @@ ui_page 'web/index.html'
 
 files {
     'config/client.lua',
+    'config/showcase.lua',
     'data/*.lua',
     'client/*.lua',
+    'client/showcase/*.lua',
     'locales/*.json',
     'web/index.html',
     'web/style.css',
     'web/app.js',
+    'web/showcase.css',
+    'web/showcase.js',
     'web/sounds/*.ogg',
     'web/card/*',
     'web/brochure/*',

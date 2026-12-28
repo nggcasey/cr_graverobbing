@@ -130,8 +130,24 @@ Members of `group.admin` can use both commands. Changes apply straight away and 
 | Hallucinations | How quickly players fall ill, how often episodes come, pill strength, and check or cure one player |
 | Cemeteries | Add, resize, open or close cemeteries, and mark or place graves |
 | Immersion | Volume, voice lines, subtitles, music, epitaphs, the painted hole, cinematic camera, lightning |
+| Showcase | Nothing in the game: it films two videos of this script, as described below |
 
 **Custom maps:** stand in the cemetery, add it on the Cemeteries page, then choose *Place and mark graves*. You can mark headstones that already exist or place new ones. *Saved graves only* limits a cemetery to the graves you marked.
+
+### Showcase videos
+
+The Showcase page plays two directed videos in game, with their own robber, cameras, lighting, titles and sound, so all you do is record the screen.
+
+| Video | Length | Shows |
+|---|---|---|
+| For server owners | about 5 min | A spoiler warning, then the scares, the secrets and the admin panel |
+| For players | about 1 min 30 s | The cemetery, the digging and that something is down there. No monsters, bodies, loot or secrets |
+
+1. Stand close to a headstone with open ground around it, face it, open `/graveadmin` and choose it under Showcase. It is remembered.
+2. Set your server name and closing line there, then choose *Film it*. The panel closes and a countdown tells you when to start recording, for example with OBS or Win + Alt + R.
+3. Let go of everything until the "That's a wrap" message. X stops early and puts you back where you were.
+
+If one scene goes wrong, film just that scene again and replace it in the edit. Other HUDs are hidden while it runs; if one stays, F8 says so. Nobody else sees any of it, and no loot, money or cooldowns are touched. The robber's looks are in `config/showcase.lua`, and the words on screen are in `client/showcase/scenes.lua`.
 
 ## Languages
 

@@ -328,6 +328,7 @@ const pages = {
   mind: section('mind', renderMind),
   cemeteries: { label: 'Cemeteries', render: renderCemeteries },
   immersion: section('immersion'),
+  showcase: { label: 'Showcase', render: renderShowcase },
 };
 
 function section(id, extra) {
@@ -387,6 +388,53 @@ function renderMind() {
   };
   return [el('h3', {}, 'One player'), result, el('div', { class: 'tools' }, id,
     [['check', 'Check'], ['cure', 'Cure fully'], ['afflict', 'Start hallucinations']].map(([a, label]) => el('button', { class: 'quiet', onclick: () => run(a) }, label)))];
+}
+
+/** Films the showcase videos. Its options live on the admin's own computer, so they are not part of the settings. */
+function renderShowcase() {
+  const box = el('div', {});
+  const ask = (action, more = {}) => post('showcase', { action, ...more });
+  const film = (video, scene) => ask('film', { video, scene });
+  const show = ({ videos, options, weather, grave }) => {
+    const change = async (key, value) => { options[key] = value; await ask('options', { options }); toast('Saved'); };
+    const row = (label, help, ...controls) => el('div', { class: 'row' }, el('div', {}, el('label', {}, label), help ? el('small', {}, help) : null), el('div', { class: 'control' }, controls));
+    const words = (key, label, help) => row(label, help, el('input', { type: 'text', maxLength: 80, value: options[key], 'aria-label': label, onchange: (e) => change(key, e.target.value.trim()) }));
+    const count = (key, label, help, limits) => row(label, help, number(options[key], limits, (v) => change(key, v)));
+    const place = el('p', { class: 'lead' });
+    const tellPlace = (known) => { place.textContent = known ? 'A grave is chosen. To use another, stand close to it, face it and choose it here.' : 'No grave is chosen yet. Stand close to a headstone with open ground in front of it, face it and choose it here.'; };
+    tellPlace(grave);
+    const retake = videos.map((video) => {
+      let scene = 1;
+      return el('div', { class: 'tools' }, el('div', { style: 'width: 300px' }, picker(1, video.scenes.map((name, i) => ({ value: i + 1, label: `${i + 1}. ${name}` })), (v) => { scene = v; }, { search: false })),
+        el('button', { class: 'quiet', onclick: () => film(video.id, scene) }, `Film this scene (${video.name.toLowerCase()})`));
+    });
+    box.replaceChildren(
+      el('h3', {}, 'The grave'), place,
+      el('div', { class: 'tools' }, el('button', { class: 'quiet', onclick: async () => {
+        const known = (await ask('grave')).grave;
+        if (known) { tellPlace(true); toast('This grave will be used from now on'); } else toast('No headstone found. Stand close to one and face it.', true);
+      } }, 'Use the grave in front of me')),
+      el('h3', {}, 'The videos'),
+      ...videos.map((video) => el('div', { class: 'row' }, el('div', {}, el('label', {}, video.name), el('small', {}, video.about)), el('div', { class: 'control' }, el('button', { class: 'primary', onclick: () => film(video.id) }, 'Film it')))),
+      el('p', { class: 'lead', style: 'margin-top: 14px' }, 'This panel closes and a countdown tells you when to start recording, for example with OBS or Win + Alt + R. X stops early. Only you see it; to others you disappear until it is over.'),
+      el('h3', {}, 'Film one scene again'), ...retake,
+      el('h3', {}, 'Words on screen'),
+      words('serverName', 'Server name', 'At the end of the players\' video. Leave empty to leave it out.'),
+      words('playersOutro', 'Closing line', 'Under "What will you dig up?" in the players\' video.'),
+      words('link', 'Link', 'At the end of the server owners\' video.'),
+      el('h3', {}, 'The set'),
+      row('Weather', null, picker(options.weather, weather.map((w) => ({ value: w, label: w[0] + w.slice(1).toLowerCase() })), (v) => change('weather', v), { search: false })),
+      count('hour', 'Hour', 'From 0 to 23. The videos are lit for the night.', { min: 0, max: 23 }),
+      count('extraLight', 'Extra light', '0 is only the lantern, 1 is normal, 3 is very bright.', { min: 0, max: 3, step: 0.1 }),
+      count('volume', 'Volume', null, { min: 0, max: 100 }),
+      count('countdown', 'Countdown', 'Seconds before it starts.', { min: 3, max: 20 }),
+      row('Cut straight from scene to scene', 'In the server owners\' video. Switch it off for short fades if the picture sticks.', toggle(options.softCuts, 'Cut straight from scene to scene', (v) => change('softCuts', v))),
+      el('div', { class: 'tools' }, el('button', { class: 'quiet', onclick: () => ask('look') }, 'Look at the robber')),
+      el('p', { class: 'lead' }, 'His clothes and face are in config/showcase.lua.'),
+    );
+  };
+  ask('info').then(show).catch(() => { box.replaceChildren(el('p', { class: 'lead' }, 'The showcase did not load. The F8 console says why.')); });
+  return [el('h2', {}, 'Showcase'), el('p', { class: 'lead' }, 'Plays two directed videos of this script for you to record: one for server owners, with spoilers, and one for your players that gives nothing away.'), box];
 }
 
 function renderCemeteries() {

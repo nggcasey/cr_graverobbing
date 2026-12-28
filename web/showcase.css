@@ -1,0 +1,44 @@
+/* Titles and captions of the showcase videos. Everything here is prefixed, because it shares the page with style.css. */
+#sc { position: fixed; inset: 0; z-index: 90; pointer-events: none; overflow: hidden; color: #e9e2d0; font-family: "Segoe UI", sans-serif; visibility: hidden; }
+#sc.live { visibility: visible; }
+#sc .bar { position: absolute; left: 0; right: 0; height: max(0px, calc((100vh - 100vw / 2.39) / 2)); background: #000; transition: transform .7s ease; }
+#sc .top { top: 0; transform: translateY(-101%); }
+#sc .bottom { bottom: 0; transform: translateY(101%); }
+#sc.wide .bar { transform: none; }
+
+#scBlack { position: absolute; inset: 0; background: #000; opacity: 0; }
+
+#scCaption { position: absolute; left: 6vw; bottom: 18vh; max-width: 46vw; opacity: 0; transition: opacity .5s; text-shadow: 0 .2vh 1.6vh #000, 0 0 .4vh #000; }
+#scCaption.on, #scTitle.on, #scSlate.on { opacity: 1; }
+#scCaption strong { display: block; font: 400 4.6vh/1.15 Georgia, serif; text-wrap: balance; }
+#scCaption span { display: block; margin-top: 1vh; font-size: 2.3vh; line-height: 1.4; color: #d3cdbd; text-wrap: pretty; }
+#scCaption.low { bottom: 4vh; left: 50%; transform: translateX(-50%); max-width: 80vw; width: max-content; padding: 1.4vh 2.6vh; background: rgba(10, 14, 15, .88); text-align: center; }
+#scCaption.low strong { font-size: 3.2vh; }
+#scCaption.low span { font-size: 2vh; margin-top: .4vh; }
+
+#scTitle { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; text-align: center; opacity: 0; transition: opacity 1.4s; text-shadow: 0 .3vh 3vh #000; }
+#scTitle.dim { background: rgba(6, 9, 10, .62); }
+#scTitle strong { font: 400 9.5vh/1.08 Georgia, serif; max-width: 80vw; text-wrap: balance; }
+#scTitle span { margin-top: 2.4vh; font: italic 3.2vh/1.35 Georgia, serif; color: #cfc7b2; max-width: 60vw; text-wrap: balance; }
+#scTitle em { margin-top: 4vh; font-size: 2.3vh; font-style: normal; color: #a9bfb0; }
+#scTitle > :empty { display: none; }
+
+#scSlate { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 1vh; background: #000; opacity: 0; }
+#scSlate b { font: 400 16vh/1 Georgia, serif; font-variant-numeric: tabular-nums; }
+#scSlate span { font-size: 2.6vh; color: #b8b2a3; }
+
+#scLoot { position: absolute; right: 6vw; top: 50%; transform: translateY(-50%); display: grid; gap: 1vh; }
+#scLoot div { display: grid; grid-template-columns: 7vh 1fr; align-items: center; gap: 1.6vh; padding: .7vh 2.4vh .7vh 1vh; background: rgba(10, 14, 15, .74); }
+#scLoot img { width: 7vh; height: 7vh; object-fit: contain; }
+#scLoot b { display: block; font-size: 2.2vh; font-weight: 600; }
+#scLoot small { font-size: 1.7vh; color: #b8b2a3; }
+#scLoot .uncommon small { color: #8fc7a4; }
+#scLoot .rare small { color: #8db7e6; }
+#scLoot .legendary small { color: #eeb84f; }
+
+#scChoice { position: absolute; right: 8vw; bottom: 20vh; display: grid; gap: 1.2vh; }
+#scChoice div { display: flex; align-items: center; gap: 1.6vh; padding: 1.1vh 2.4vh 1.1vh 1.2vh; background: rgba(10, 14, 15, .8); font-size: 2.5vh; }
+#scChoice kbd { display: grid; place-items: center; width: 4.4vh; height: 4.4vh; border-radius: .6vh; background: #e9e2d0; color: #14191a; font: 600 2.4vh/1 "Segoe UI", sans-serif; }
+.scDemo { outline: .35vh solid #eeb84f !important; outline-offset: .4vh; }
+
+#scText { position: absolute; right: 7vw; bottom: 24vh; max-width: 34vh; padding: 1.6vh 2vh; border-radius: 2vh 2vh .4vh 2vh; background: #2d6b4f; color: #fff; font-size: 2.1vh; line-height: 1.4; opacity: 0; }

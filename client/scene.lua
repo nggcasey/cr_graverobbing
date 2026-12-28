@@ -171,7 +171,7 @@ local function clear(scene)
         FX.delete(scene[key])
         scene[key] = nil
     end
-    scene.built, scene.coffinModel, scene.shown, scene.speed, scene.up, scene.hole, scene.loose, scene.widest = false, nil, nil, nil, nil, nil, nil, nil
+    scene.built, scene.coffinModel, scene.shown, scene.speed, scene.up, scene.hole, scene.loose, scene.widest, scene.laid = false, nil, nil, nil, nil, nil, nil, nil, nil
 end
 
 local SINK = 0.06        -- how deep the finished coffin sits in the grass, so no edge shows a gap
@@ -186,11 +186,9 @@ local function slope(middle, ahead, behind, reach)
     return okA and a / reach or okB and b / reach or 0.0
 end
 
----Measures the plot once: its height and how it leans, as three axes the coffin is lined up with.
-local function survey(scene)
-    local data = scene.data
-    local x, y, z = data.x, data.y, data.z
-    local f, r = basis(data.heading)
+---How high the ground is and how it leans, as three axes and the rotation that goes with them.
+local function lean(x, y, z, heading)
+    local f, r = basis(heading)
     local ground = FX.land(x, y, z)
     local function at(axis, reach) return FX.land(x + axis.x * reach, y + axis.y * reach, z) end
 
@@ -204,9 +202,51 @@ local function survey(scene)
     up = vec3(up.x / size, up.y / size, 1.0 / size)
     local right = vec3(forward.y * up.z - forward.z * up.y, forward.z * up.x - forward.x * up.z, forward.x * up.y - forward.y * up.x)
 
-    scene.ground, scene.forward, scene.right, scene.up = ground, forward, right, up
     local pitch = math.asin(forward.z)
-    scene.pitch, scene.roll = math.deg(pitch), math.deg(-math.asin(right.z / math.cos(pitch)))
+    return ground, forward, right, up, math.deg(pitch), math.deg(-math.asin(right.z / math.cos(pitch)))
+end
+
+---Measures the plot once, so the coffin can be lined up with it.
+local function survey(scene)
+    local data = scene.data
+    scene.ground, scene.forward, scene.right, scene.up, scene.pitch, scene.roll = lean(data.x, data.y, data.z, data.heading)
+end
+
+-- bones that touch the ground when somebody lies on their back, and how much body there is below each
+local LIES_ON = {
+    { 11816, 0.12 }, { 24818, 0.13 }, { 31086, 0.09 },              -- pelvis, chest, head
+    { 58271, 0.09 }, { 51826, 0.09 }, { 63931, 0.06 }, { 36864, 0.06 }, -- thighs, calves
+}
+
+---Puts the body on top of the ground. Every corpse model lies at its own height, and no cemetery is quite flat, so
+---this leans it with the slope and then measures where its bones ended up. It stays hidden until it lies right.
+local function layOut(scene)
+    local body, at, heading = scene.body, scene.bodyAt, scene.data.heading
+    CreateThread(function()
+        local _, _, _, up, pitch, roll = lean(at.x, at.y, at.z + 1.0, heading)
+        SetEntityCoordsNoOffset(body, at.x + up.x, at.y + up.y, at.z + up.z, false, false, false)
+        SetEntityRotation(body, pitch, roll, heading, 2, true)
+        for _ = 1, 4 do
+            ForcePedAiAndAnimationUpdate(body, false, false)
+            Wait(50)
+            if not DoesEntityExist(body) then return end
+            local lift
+            for i = 1, #LIES_ON do
+                local bone = GetPedBoneCoords(body, LIES_ON[i][1], 0.0, 0.0, 0.0)
+                local ground = FX.land(bone.x, bone.y, at.z + 1.0)
+                if math.abs(ground - at.z) < 0.6 then -- not the top of a headstone
+                    local short = ground + LIES_ON[i][2] - bone.z
+                    lift = math.max(lift or short, short)
+                end
+            end
+            if lift and math.abs(lift) < 1.5 then
+                local now = GetEntityCoords(body)
+                SetEntityCoordsNoOffset(body, now.x, now.y, now.z + lift, false, false, false)
+            end
+        end
+        SetEntityVisible(body, true, false)
+        if scene.body == body then scene.laid = true end
+    end)
 end
 
 local DUG, RISES = 0.5, 0.5 -- the hole is finished at this much progress, and the coffin starts to come up at this much
@@ -327,8 +367,10 @@ local function pose(scene)
             DisablePedPainAudio(body, true)
             FreezeEntityPosition(body, true)
             SetEntityCollision(body, false, false)
+            SetEntityVisible(body, false, false)
             FX.anim(body, 'dead', 'dead_a', 1, -1, 1000.0)
             scene.body, scene.bodyModel, scene.bodyAt = body, model, vec3(spot.x, spot.y, land)
+            layOut(scene)
         end
     end
 
