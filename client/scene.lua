@@ -228,6 +228,7 @@ local function layOut(scene)
     CreateThread(function()
         Corpse.dress(body, scene.bodyLook)
         if not DoesEntityExist(body) then return end
+        Corpse.still(body)
         local _, _, _, up, pitch, roll = lean(at.x, at.y, at.z + 1.0, heading)
         SetEntityCoordsNoOffset(body, at.x + up.x, at.y + up.y, at.z + up.z, false, false, false)
         SetEntityRotation(body, pitch, roll, heading, 2, true)
