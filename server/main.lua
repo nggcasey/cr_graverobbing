@@ -8,7 +8,6 @@ local Show = require 'server.show'
 local Language = require 'server.language'
 require 'server.admin'
 local Police = require 'server.police'
-local Photos = require 'server.photos'
 
 ---Registers a gameplay callback behind a rate limit.
 local function register(name, window, max, handler)
@@ -27,7 +26,6 @@ register('lift', 5000, 3, Sessions.lift)
 register('under', 5000, 3, Sessions.under)
 register('frisk', 5000, 3, Sessions.frisk)
 register('selfie', 5000, 3, Sessions.selfie)
-register('photo', 10000, 2, Sessions.photo)
 
 register('sync', 10000, 4, function(src, language)
     Language.set(src, language)
@@ -73,7 +71,6 @@ CreateThread(function()
     Store.load()
     Store.broadcast()
     Police.advise()
-    Photos.advise()
 
     while true do
         Wait(5000)

@@ -25,7 +25,7 @@ return {
     },
 
     props = {
-        phone = { 'prop_phone_ing', 'prop_npc_phone_02', 'prop_npc_phone' }, -- the first one is made for the poses below
+        phone = { 'prop_npc_phone_02', 'prop_npc_phone' },
         pills = { 'prop_cs_pills' },
         wallet = { 'prop_ld_wallet_01', 'prop_ld_wallet_02', 'prop_ld_wallet_pickup' },
         shovel = { 'prop_tool_shovel', 'prop_ld_shovel' },
@@ -40,17 +40,6 @@ return {
             'm23_1_prop_m31_ghostrurmeth_01a', 'm23_1_prop_m31_ghostzombie_01a',
             'm23_1_prop_m31_ghostjohnny_01a',
         },
-    },
-
-    -- Poses for a photo with the body, in menu order. `name` is a text in the locale files. `stance` can be 'kneel' or 'lie'.
-    -- The clip only moves the arms and head.
-    selfies = {
-        { name = 'pose_smile', icon = 'face-smile', dict = 'cellphone@self', clip = 'selfie', face = 'mood_happy_1' },
-        { name = 'pose_peace', icon = 'hand-peace', dict = 'cellphone@self@franklin@', clip = 'peace' },
-        { name = 'pose_sign', icon = 'hand-spock', dict = 'cellphone@self@franklin@', clip = 'west_coast' },
-        { name = 'pose_finger', icon = 'hand-middle-finger', dict = 'cellphone@self@trevor@', clip = 'proud_finger' },
-        { name = 'pose_kneel', icon = 'person-praying', dict = 'cellphone@self@franklin@', clip = 'peace', stance = 'kneel' }, -- a clip that also moves the left arm, or it stays behind the head
-        { name = 'pose_lie', icon = 'bed', dict = 'cellphone@self', clip = 'selfie', stance = 'lie', face = 'mood_happy_1' },
     },
 
     -- What hangs around a body: { asset, effect, bone, height above it, size, strength }. `smell = false` turns it all off,

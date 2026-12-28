@@ -363,10 +363,7 @@ const pages = {
     el('div', { class: 'tools' }, PREVIEWS.map(([name, label]) => el('button', { class: 'quiet', onclick: () => post('preview', { name }) }, label)))]),
   mind: section('mind', renderMind),
   cemeteries: { label: 'Cemeteries', render: renderCemeteries },
-  immersion: section('immersion', undefined, () => {
-    const [ok, text] = galleryCheck();
-    return ok !== false ? [] : [el('ul', { class: 'checks' }, el('li', { class: 'todo' }, el('b', {}, 'To do'), el('span', {}, text)))];
-  }),
+  immersion: section('immersion'),
   showcase: { label: 'Showcase', render: renderShowcase },
 };
 
@@ -378,20 +375,6 @@ function dispatchCheck() {
   if (!problem) return [true, `Police calls go through: ${dispatchName(choice)}.`];
   const seen = found.length ? ` Running on this server: ${found.join(', ')}.` : '';
   return [false, `${problem === 'choose' ? 'Choose a dispatch system on the Police page.' : `${choice} is chosen but not running. Start it, or choose another on the Police page.`}${seen} Until then officers get the built-in alert.`];
-}
-
-/* Whether selfies can be saved to phones. Null when there is nothing to do or to check. */
-function galleryCheck() {
-  const { choice, via, problem } = data.gallery;
-  if (choice === 'off') return [null, 'Selfies are not saved to phones. That is under Immersion.'];
-  if (problem === 'none') return [null, 'Selfies are not saved, because no phone script it knows is running. For another phone, see Immersion and customGallery in config/server.lua.'];
-  if (!problem) return [true, via === 'custom' ? 'Selfies go to customGallery in config/server.lua.' : `Selfies are saved to the gallery of ${via}.`];
-  return [false, `Selfies are not saved to phones yet: ${{
-    stopped: `${via} is chosen under Immersion but not running.`,
-    camera: 'screenshot-basic or screencapture has to be running.',
-    token: 'NPWD has no upload key. Fill in SCREENSHOT_BASIC_TOKEN in server.cfg. The camera of the phone needs it too.',
-    key: 'set graverobbing_photo_key in server.cfg. README.md explains where to get one.',
-  }[problem]}`];
 }
 
 function section(id, extra, before) {
@@ -541,7 +524,6 @@ function renderGuide() {
     [open > 0, on(open, `${open} ${open === 1 ? 'cemetery is' : 'cemeteries are'} open.`, 'No cemetery is open. Add or open one under Cemeteries.')],
     [!items.length, items.length ? `ox_inventory does not know: ${items.join(', ')}. Add them from install/items.lua and restart the server.` : 'ox_inventory knows all the items.'],
     dispatchCheck(),
-    galleryCheck(),
     [data.chapel, on(data.chapel, 'The chapel door is set.', 'The chapel door is not set. Stand at it, facing it, and use /gravechapel. Until then the wallet is returned on open ground nearby.')],
     [null, `Players need a way to get ${g.shovelItem ? `the digging tool (${g.shovelItem}) and ` : ''}antipsychotics. This script does not sell anything, so add them to a shop, a pharmacy or the EMS armoury in ox_inventory yourself. Without the pills, only an admin, the reverend or an EMS script can stop hallucinations.`],
   ];

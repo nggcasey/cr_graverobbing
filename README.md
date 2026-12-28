@@ -25,7 +25,6 @@ Optional:
 - A police dispatch script: ps-dispatch, cd_dispatch, qs-dispatch, rcore_dispatch, core_dispatch, tk_dispatch, lb-tablet, or [your own](#police-dispatch). There is a built-in alert too.
 - Renewed-Weathersync, so the server can enforce the night-only rule.
 - npwd, for texts from the dead. They show on screen otherwise.
-- lb-phone, 17mov Phone, NPWD or [your own phone](#selfies-in-the-phone-gallery), to keep the selfies players take with a body.
 
 ## Install
 
@@ -75,7 +74,7 @@ Remove the old folder, change `ensure graverobbing` to `ensure cr_graverobbing`,
 - At night in a cemetery, use ox_target on a headstone, or use the shovel from your inventory while facing one.
 - **Digging:** press E when the marker is in the green. Missing hits rock, which makes noise and can drop soil back into the hole. Difficulty sets how many good hits each scoop needs.
 - **Opening:** press E four times to smash the lid.
-- **The body:** press G at the open coffin to lift it out, then G again to check underneath. Use ox_target on the body to frisk it or take a selfie with it. Every one of these is a gamble: it either pays or punishes, and frisking pays best. The selfie has six poses, including lying down next to the body. It either causes trouble or earns a text from the dead, with money sent to the robber's bank, and sometimes something jumps out as well. The text goes through npwd when it is running, and shows on screen otherwise.
+- **The body:** press G at the open coffin to lift it out, then G again to check underneath. Use ox_target on the body to frisk it or take a selfie with it. Every one of these is a gamble: it either pays or punishes, and frisking pays best. The selfie either causes trouble or earns a text from the dead, with money sent to the robber's bank, and sometimes something jumps out as well. The text goes through npwd when it is running, and shows on screen otherwise.
 - **Searching:** hold E. After each search you can walk away or go deeper. Going deeper means better loot, more dread and more chance of a witness.
 - If something attacks, you are free to fight or run. Come back to the grave afterwards and carry on.
 - **Zombies** run from a silver crucifix. Use it from the inventory and face them until they fall apart. It can be held up at any time, and players nearby see it, but it only glows and works when there are zombies. X, or using it again, lowers it. Players are only given hints about this, and the hints stop once they have done it.
@@ -133,7 +132,7 @@ Members of `group.admin` can use both commands. Changes apply straight away and 
 | Scares | Chance and weight of each scare, zombie and ghost strength, crucifix wear, whether they can kill, and buttons to try each one on yourself. Players nearby also see the Vinewood Zombie when you try him |
 | Hallucinations | How quickly players fall ill, how often episodes come, pill strength, and check or cure one player |
 | Cemeteries | Add, resize, open or close cemeteries, and mark or place graves |
-| Immersion | Volume, buzzing flies, voice lines, subtitles, saving selfies to the phone, music, epitaphs, the painted hole, cinematic camera, lightning |
+| Immersion | Volume, buzzing flies, voice lines, subtitles, music, epitaphs, the painted hole, cinematic camera, lightning |
 | Showcase | Nothing in the game: it films two videos of this script, as described below |
 
 **Custom maps:** stand in the cemetery, add it on the Cemeteries page, then choose *Place and mark graves*. You can mark headstones that already exist or place new ones. *Saved graves only* limits a cemetery to the graves you marked.
@@ -155,30 +154,6 @@ Choose who tells the police on the Police page of `/graveadmin`, then use *Send 
 None of them has been tried on a live server with that script yet, so please report how it goes.
 
 **Any other script:** choose *My own* and fill in `customDispatch` in `config/server.lua`. It gets the place, search radius, texts, code, cemetery and duration of each call, and there is an example next to it. If your dispatch script can only be called from a client, return `'client'` there and fill in `customDispatch` in `config/client.lua`. That one runs on the game of one officer who is on duty.
-
-### Selfies in the phone gallery
-
-A selfie with a body can go into the gallery of the player's phone. The script looks for a phone it knows, or choose one on the Immersion page of `/graveadmin`, which also says what is still missing. The photo has no HUD or menus in it.
-
-You need [screenshot-basic](https://github.com/citizenfx/screenshot-basic) or [screencapture](https://github.com/itschip/screencapture), and a place to upload photos:
-
-| Phone | Upload | Written against |
-|---|---|---|
-| NPWD | Its own. Set `SCREENSHOT_BASIC_TOKEN` as for the camera of the phone | Its [source code](https://github.com/project-error/npwd), 3.15 |
-| lb-phone | `graverobbing_photo_key`, see below | [LB's documentation](https://lbscripts.com/docs/phone/exports/client-exports/) |
-| 17mov Phone | `graverobbing_photo_key`, see below | [17mov's documentation](https://docs.17movement.net/phone/exports/gallery/server-exports.md) |
-
-For the last two, get an API key for images from [Arkser](https://arkser.com), which used to be called Fivemanage, and add it to `server.cfg` above `ensure cr_graverobbing`. Use `set` and not `setr`, so that players never receive it:
-
-```
-set graverobbing_photo_key "your key"
-```
-
-To upload somewhere else, also set `graverobbing_photo_url`. It gets the same request as [Arkser's base64 upload](https://arkser.com/docs/guides/uploading-files/images.md) and has to answer with a link in `data.url` or `url`.
-
-None of them has been tried on a live server yet, so please report how it goes.
-
-**Any other phone:** the documentation of qs-smartphone, GKSPhone, RoadPhone and YSeries that was read for this does not mention a way to add a photo. If yours has one, choose *My own* and fill in `customGallery` in `config/server.lua`. It gets the player, the link and the photo itself.
 
 ### Showcase videos
 
@@ -238,7 +213,7 @@ Some things stay on the client and cannot be enforced: a cheater can time every 
 - "Only at night" is enforced by the server when `GlobalState.currentTime` exists (Renewed-Weathersync sets it). Otherwise only the player's own clock is checked.
 - The newest zombies and ghosts need game build 3258 or later. Older builds use base-game stand-ins.
 - If your anticheat blocks local peds, allow this resource, or the zombies, bodies and the reverend will not appear.
-- Your own hooks go in `config/server.lua`: `customDispatch`, `customGallery` and `onLooted`. All text players see is in `locales/`.
+- Your own hooks go in `config/server.lua`: `customDispatch` and `onLooted`. All text players see is in `locales/`.
 
 ## Problems and suggestions
 

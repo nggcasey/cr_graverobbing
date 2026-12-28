@@ -59,7 +59,7 @@ function Corpse.still(ped)
     SetFacialIdleAnimOverride(ped, 'dead_1', 0)
 end
 
-local stinking = {} ---@type table<number, { effects: number[], flies: table<number, number> }> by ped
+local stinking = {} ---@type table<number, { effects: number[] }> by ped
 
 ---Single flies passing by, now and then, each from its own side to the other. On, off and how loud is under Immersion.
 local function buzz(ped, stench)
@@ -87,13 +87,12 @@ end
 ---Flies, bad air and buzzing around a body that lies where it will stay.
 function Corpse.reek(ped)
     if not assets.smell or stinking[ped] then return end
-    local stench = { effects = {}, flies = {} }
+    local stench = { effects = {} }
     stinking[ped] = stench
     for _, effect in ipairs(assets.smell) do
         local at = GetPedBoneCoords(ped, effect[3], 0.0, 0.0, 0.0)
         local handle = FX.linger(effect[1], effect[2], vec3(at.x, at.y, at.z + effect[4]), effect[5], effect[6])
         stench.effects[#stench.effects + 1] = handle
-        if handle and effect[2]:find('fly') then stench.flies[handle] = effect[5] end
     end
     if stinking[ped] ~= stench then -- taken away while the effects were loading
         for _, handle in ipairs(stench.effects) do StopParticleFxLooped(handle, false) end
@@ -102,20 +101,13 @@ function Corpse.reek(ped)
     buzz(ped, stench)
 end
 
----Keeps the flies small and close to the body for a photo, or lets them go again.
-function Corpse.calm(ped, on)
-    local stench = ped and stinking[ped]
-    if not stench then return end
-    for handle, scale in pairs(stench.flies) do SetParticleFxLoopedScale(handle, scale * (on and 0.4 or 1.0)) end
-end
-
 ---Call this before the body goes.
 function Corpse.air(ped)
     local stench = ped and stinking[ped]
     if not stench then return end
     stinking[ped] = nil
     for _, handle in ipairs(stench.effects) do StopParticleFxLooped(handle, false) end
-    stench.effects, stench.flies = {}, {}
+    stench.effects = {}
 end
 
 ---The smell hits the player. Others see it too.

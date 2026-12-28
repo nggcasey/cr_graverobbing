@@ -18,7 +18,6 @@ local Mind = require 'server.mind'
 local Afterlife = require 'server.afterlife'
 local Wallet = require 'server.wallet'
 local Nearby = require 'server.nearby'
-local Photos = require 'server.photos'
 
 local Sessions = {}
 
@@ -592,15 +591,6 @@ function Sessions.frisk(src, token)
     return gamble(src, session, Store.settings.general.friskRisk, FRISK_TROUBLE, 3, 'body pockets')
 end
 
----The picture of a selfie that has just been taken, for the phone. Once per body.
-function Sessions.photo(src, token)
-    local session, reason = step(src, token, 'search', 0)
-    if not session then return { error = reason } end
-    if not session.selfied or session.photographed then return { error = 'bad_request' } end
-    session.photographed = true
-    return Photos.take(src)
-end
-
 local TROUBLE = { { 'zombies', 40 }, { 'police', 25 }, { 'haunt', 35 } }
 
 ---A photo with the dead. Always rude; sometimes pays. Something may also jump out, or a smaller thing happens, or nothing.
@@ -610,7 +600,7 @@ function Sessions.selfie(src, token)
     session.extra = (session.extra or 0) + 20
 
     local s = Store.settings.scares
-    local result = { photo = Photos.ready() }
+    local result = {}
     if s.enabled then
         result.scare = chance(Store.settings.general.selfieScare)
         result.quirk = not result.scare and chance(60)
@@ -646,14 +636,13 @@ function Sessions.leave(src, token)
     return { haunt = haunt }
 end
 
----Puts the tool away while the player fights or runs, and hands it back afterwards. By the body, that is the phone.
+---Puts the tool away while the player fights or runs, and hands it back afterwards.
 function Sessions.tool(src, token, inHand)
     local session = active[src]
     if not session or token ~= session.token then return end
     local tool
     if inHand == true and session.stage == 'scoop' then tool = 'shovel' end
     if inHand == true and session.stage == 'open' then tool = Store.settings.general.crowbarItem ~= '' and 'crowbar' or 'shovel' end
-    if inHand == true and session.stage == 'search' and session.lifted and not session.selfied then tool = 'phone' end
     if session.scene.tool == tool then return end
     session.scene.tool = tool
     sendScene(session.scene)
