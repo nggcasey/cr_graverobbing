@@ -6,7 +6,7 @@ The version is in `fxmanifest.lua`. Where a version changed an item, compare `in
 
 Changed item: `antipsychotics`. Add the `prop` line from `install/items.lua` to yours and restart the whole server.
 
-- Added: six poses for the selfie with the body, one of them lying down next to it.
+- Added: six poses for the selfie with the body, one of them lying down next to it. Players nearby see the phone.
 - Added: a pill bottle in the hand of whoever takes a pill. Players nearby see it too.
 - Changed: a selfie only ends in a jump scare some of the time, 35% by default. That is under General.
 - Changed: the reverend blesses the player first, and hands over the money when he has finished talking.

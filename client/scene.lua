@@ -14,6 +14,7 @@ local VIEW = 60.0
 local TOOLS = {
     shovel = { { assets.props.shovel, 28422, 0.0, 0.0, 0.24 }, { assets.props.shovelDirt, 28422, 0.0, 0.0, 0.24 } },
     crowbar = { { assets.props.crowbar, 28422, 0.0, 0.0, 0.0 } },
+    phone = { { assets.props.phone, 28422, 0.0, 0.0, 0.0 } }, -- for the others; client/selfie.lua gives the player their own
 }
 
 --------------------------------------------------------------------------------
@@ -100,6 +101,7 @@ local function giveTool(serverId, tool, ped)
 
     local entry = { tool = tool, ped = ped, props = {} }
     held[serverId] = entry
+    if tool == 'phone' and serverId == cache.serverId then return end
     local pos = GetEntityCoords(ped)
 
     for i = 1, #parts do

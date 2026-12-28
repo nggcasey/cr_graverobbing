@@ -636,13 +636,14 @@ function Sessions.leave(src, token)
     return { haunt = haunt }
 end
 
----Puts the tool away while the player fights or runs, and hands it back afterwards.
+---Puts the tool away while the player fights or runs, and hands it back afterwards. By the body, that is the phone.
 function Sessions.tool(src, token, inHand)
     local session = active[src]
     if not session or token ~= session.token then return end
     local tool
     if inHand == true and session.stage == 'scoop' then tool = 'shovel' end
     if inHand == true and session.stage == 'open' then tool = Store.settings.general.crowbarItem ~= '' and 'crowbar' or 'shovel' end
+    if inHand == true and session.stage == 'search' and session.lifted and not session.selfied then tool = 'phone' end
     if session.scene.tool == tool then return end
     session.scene.tool = tool
     sendScene(session.scene)

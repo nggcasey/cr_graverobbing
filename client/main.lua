@@ -674,6 +674,7 @@ local function selfie(pose)
     local body, at, model = Scene.body(session.scene)
     if not body then return end
 
+    setTool(true) -- nearby players see the phone too
     local undo = Selfie.strike(pose, body)
     FX.subtitle(locale('selfie_cheese'), 2000)
     local reply = work(2400) and ask('selfie', session)
@@ -684,6 +685,7 @@ local function selfie(pose)
         Wait(900)
     end
     undo()
+    setTool(false)
     if not reply then return end
 
     if reply.scare then

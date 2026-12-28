@@ -5,7 +5,8 @@ local FX = require 'client.fx'
 
 local Selfie = {}
 
-local HEAD, PELVIS = 31086, 11816
+local HEAD, PELVIS, HAND = 31086, 11816, 28422
+local RIGHT_ARM = 4 -- for SetIkTarget
 local BESIDE = 0.65 -- metres between the two heads when lying down
 
 local function bone(ped, id) return GetPedBoneCoords(ped, id, 0.0, 0.0, 0.0) end
@@ -127,14 +128,28 @@ local function lieDown(ped, body, from)
     end
 end
 
----What the phone sees. Nil when something is in the way, and then the normal view stays.
+---Whether the hand with the phone is up in front of the face of somebody who lies down.
+local function raised(ped) return bone(ped, HAND).z - bone(ped, HEAD).z > 0.2 end
+
+---Lifts the arm with the phone over the face without any clip, until `done` says so.
+local function reach(ped, along, done)
+    CreateThread(function()
+        while not done() do
+            local head = bone(ped, HEAD)
+            SetIkTarget(ped, RIGHT_ARM, 0, -1, head.x - along.x * 0.25, head.y - along.y * 0.25, head.z + 0.55, 0, 250, 250)
+            Wait(0)
+        end
+    end)
+end
+
+---What the picture shows. Nil when something is in the way, and then the normal view stays.
 ---@param down? vector3 which way they lie
 local function picture(ped, body, down)
     local head, chest = bone(ped, HEAD), bone(body, 24818)
     local eye, look
     if down then
         look = (head + bone(body, HEAD)) / 2
-        eye = look - down * 0.4 + vec3(0.0, 0.0, 1.25)
+        eye = look - down * 1.1 + vec3(0.0, 0.0, 1.2) -- from above their feet, so the phone does not cover the face
     else
         eye = head + GetEntityForwardVector(ped) * 1.1 + vec3(0.0, 0.0, 0.45)
         look = (head + chest) / 2
@@ -167,13 +182,13 @@ function Selfie.strike(choice, body)
         SetEntityCoordsNoOffset(ped, here.x, here.y, here.z, false, false, false) -- where they stood before
     end
 
-    local function holdPhone(dict, clip)
+    local function holdPhone(dict, name)
         phone = FX.object(FX.model(assets.props.phone), here.x, here.y, here.z - 3.0)
         if phone then
             SetEntityCollision(phone, false, false)
-            AttachEntityToEntity(phone, ped, GetPedBoneIndex(ped, 28422), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, true, true, false, true, 1, true)
+            AttachEntityToEntity(phone, ped, GetPedBoneIndex(ped, HAND), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, true, true, false, true, 1, true)
         end
-        if not FX.anim(ped, dict or 'cellphone@self', clip or 'selfie', 49) then FX.anim(ped, 'cellphone@self', 'selfie', 49) end
+        if not FX.anim(ped, dict or 'cellphone@self', name or 'selfie', 49) then FX.anim(ped, 'cellphone@self', 'selfie', 49) end
     end
 
     local function undo()
@@ -206,9 +221,19 @@ function Selfie.strike(choice, body)
         elseif choice.stance == 'kneel' then
             FX.anim(ped, 'amb@medic@standing@kneel@base', 'base', 1)
         end
-        -- no phone clip while lying down: it straightens the back, so they would sit up. The picture is what the phone sees.
-        if not down then holdPhone(choice.dict, choice.clip) end
-        hold(down and 200 or 700)
+        holdPhone(choice.dict, choice.clip) -- only the arms and head, on top of the stance
+        hold(700)
+        if down then
+            if not onBack(ped) then -- it sat them up
+                StopAnimTask(ped, choice.dict or 'cellphone@self', choice.clip or 'selfie', 8.0)
+                play(ped, clip)
+                hold(300)
+            end
+            if not raised(ped) then
+                reach(ped, down, function() return over end)
+                hold(400)
+            end
+        end
         cam = picture(ped, body, down)
     end)
     if not ok then lib.print.error(('the selfie failed: %s'):format(err)) end
