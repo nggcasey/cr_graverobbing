@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 210"><defs><linearGradient id="n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f1a26"/><stop offset="1" stop-color="#2c4a55"/></linearGradient><radialGradient id="l"><stop offset="0" stop-color="#ffd98a" stop-opacity=".9"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient></defs>
+<path fill="url(#n)" d="M0 0h400v210H0z"/><circle cx="312" cy="48" r="27" fill="#e9e6cf"/><g fill="#cfccb2"><circle cx="304" cy="42" r="5"/><circle cx="321" cy="56" r="6"/><circle cx="317" cy="36" r="3"/></g>
+<g fill="#cfd8d6"><circle cx="40" cy="30" r="1.5"/><circle cx="96" cy="52" r="1.2"/><circle cx="150" cy="22" r="1.6"/><circle cx="214" cy="46" r="1.2"/><circle cx="250" cy="20" r="1.4"/><circle cx="374" cy="24" r="1.4"/></g>
+<path fill="none" stroke="#0a1014" stroke-width="9" stroke-linecap="round" d="M26 190Q38 120 24 54"/><path fill="none" stroke="#0a1014" stroke-width="4" stroke-linecap="round" d="M30 110Q58 92 66 60M28 86Q10 74 4 50M27 68q16-14 18-38M52 88q20-4 32-22"/>
+<path fill="#16272b" d="M0 164q200-30 400 0v46H0z"/>
+<g fill="#6a7b7c"><path d="M212 170v-34a15 15 0 0 1 30 0v34zM274 174v-28a13 13 0 0 1 26 0v28zM340 178v-38a16 16 0 0 1 32 0v38z"/></g>
+<circle cx="112" cy="162" r="42" fill="url(#l)"/>
+<g fill="#07090b"><circle cx="132" cy="112" r="10"/><path d="M122 122q12-6 20 4l4 24 14 8-3 6-18-6-4-10-4 14 10 12-8 20-7-2 4-15-16-10-4 14-22 3-1-7 16-3 8-28-10 6-4 14-6-2 5-18z"/></g><path fill="#ffd98a" d="M107 154h9v12h-9z"/><path fill="none" stroke="#07090b" stroke-width="2" d="M106 154q5-9 11 0"/>
+<g fill="#0c1518"><path d="M196 190q-4-60 16-62 18 2 14 62zM252 194q-6-74 18-76 22 2 18 76zM310 196q-4-62 16-64 18 2 15 64z"/></g><g fill="#ffe9a8"><circle cx="207" cy="143" r="2.6"/><circle cx="216" cy="143" r="2.6"/><circle cx="264" cy="135" r="3"/><circle cx="275" cy="135" r="3"/><circle cx="321" cy="148" r="2.6"/><circle cx="330" cy="148" r="2.6"/></g>
+<path fill="#0c1518" d="M0 192q200-16 400 0v18H0z"/><path fill="#9fb8b8" opacity=".16" d="M0 172q100-18 200 0t200 0v20q-100 14-200 0T0 192z"/>
+</svg>

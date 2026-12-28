@@ -22,6 +22,7 @@ return {
             { key = 'playerCooldown', type = 'int', min = 0, max = 7200, default = 180, unit = 's', label = 'Player cooldown', help = 'Wait between opened coffins.' },
             { key = 'graveCooldown', type = 'int', min = 1, max = 1440, default = 60, unit = 'min', label = 'Grave cooldown', help = 'How long until the same grave can be robbed again.' },
             { key = 'hourlyLimit', type = 'int', min = 0, max = 100, default = 10, label = 'Coffins per player per hour', help = '0 means no limit.' },
+            { key = 'brochureCommand', type = 'bool', default = true, label = 'Players can use /brochure', help = 'Opens the cemetery brochure without the item. Admins can always use it.' },
             { key = 'bodyEnabled', type = 'bool', default = true, label = 'Bodies can be lifted out', help = 'Lets the robber check underneath, frisk the body and take a photo with it.', group = 'The body' },
             { key = 'liftRisk', type = 'int', min = 0, max = 100, default = 35, unit = '%', label = 'Lifting goes wrong', help = 'Otherwise something falls out of their clothes. When it goes wrong: grave gas, a noise that brings the police, the dead rising or something following.', group = 'The body' },
             { key = 'underRisk', type = 'int', min = 0, max = 100, default = 35, unit = '%', label = 'Checking underneath goes wrong', help = 'Otherwise there is always something there. When it goes wrong: a grab, grave gas, the dead rising or something following.', group = 'The body' },

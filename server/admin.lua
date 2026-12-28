@@ -6,6 +6,9 @@ local Validate = require 'server.validate'
 local Security = require 'server.security'
 local Sessions = require 'server.sessions'
 local Mind = require 'server.mind'
+local Language = require 'server.language'
+
+local BROCHURE = 'cemetery_brochure'
 
 local ace = ('command.%s'):format(config.adminCommand)
 
@@ -41,7 +44,7 @@ local function snapshot()
     for _, grave in pairs(Store.graves) do perCemetery[grave.cemetery] = (perCemetery[grave.cemetery] or 0) + 1 end
     return {
         settings = Store.settings, loot = Store.loot, cemeteries = Store.cemeteryList(), graveCounts = perCemetery,
-        overview = Sessions.overview(), police = exports.qbx_core:GetDutyCountType('leo') or 0,
+        chapel = Store.chapel ~= nil, overview = Sessions.overview(), police = exports.qbx_core:GetDutyCountType('leo') or 0,
     }
 end
 
@@ -169,6 +172,26 @@ register('mind', true, function(_, target, action)
     local mind = Mind.read(target)
     if not mind then return { error = 'no_player' } end
     return { name = GetPlayerName(target), torment = mind.torment, afflicted = mind.afflicted, audit = ('%s player %d'):format(action, target) }
+end)
+
+---Puts brochures in the pockets of one player, or of the admin when no player is given.
+register('brochure', true, function(src, amount, target)
+    if math.type(amount) ~= 'integer' or amount < 1 or amount > 50 then return { error = 'bad_request' } end
+    target = target or src
+    if math.type(target) ~= 'integer' or not exports.qbx_core:GetPlayer(target) then return { error = 'no_player' } end
+    if not Store.itemExists(BROCHURE) then return { error = 'brochure_missing' } end
+
+    local inventory = exports.ox_inventory
+    if not inventory:CanCarryItem(target, BROCHURE, amount) or not inventory:AddItem(target, BROCHURE, amount) then return { error = 'brochure_full' } end
+    return { name = GetPlayerName(target), audit = ('%d to player %d'):format(amount, target) }
+end)
+
+lib.addCommand('brochure', { help = 'Read the Hill Valley Cemetery brochure' }, function(src)
+    if src == 0 or not Security.allow(src, 'brochure', 5000, 3) then return end
+    if not Store.settings.general.brochureCommand and not isAdmin(src) then
+        return exports.qbx_core:Notify(src, Language.text(src, 'cannot_now'), 'error')
+    end
+    TriggerClientEvent('cr_graverobbing:client:brochure', src)
 end)
 
 lib.addCommand(config.adminCommand, { help = 'Configure grave robbing', restricted = config.adminGroup }, function(src)

@@ -9,6 +9,7 @@ local Mind = require 'client.mind'
 local Insight = require 'client.insight'
 require 'client.crucifix'
 require 'client.card'
+require 'client.brochure'
 require 'client.blessing'
 require 'client.admin'
 

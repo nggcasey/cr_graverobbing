@@ -28,7 +28,7 @@ Optional:
 
 ## Install
 
-1. Put the folder in your resources and keep the name `cr_graverobbing`. The shovel, pills, crucifix and card point to it by name.
+1. Put the folder in your resources and keep the name `cr_graverobbing`. The shovel, pills, crucifix, card and brochure point to it by name.
 2. Add the items: paste everything in `install/items.lua` inside the table in `ox_inventory/data/items.lua`.
 3. Add the icons: copy every file in `install/images/` to `ox_inventory/web/images/`.
 4. In `server.cfg`, add this after the resources listed above:
@@ -47,6 +47,7 @@ There is no SQL file to run. The tables `graverobbing_store` and `graverobbing_m
 |---|---|---|
 | `shovel` | Needed to dig, and wears out | You choose, for example a hardware shop |
 | `antipsychotics` | Stops hallucinations | You choose, for example the EMS armoury |
+| `cemetery_brochure` | Visitor guide to read and pass on | Admins hand it out from `/graveadmin` |
 | `chris_edwards_card` | Keepsake; use it to look at it and turn it over | Returning the wallet |
 | `silver_crucifix` | Held up, it drives zombies back and destroys them. Wears out a little with each one | Graves |
 | `bone_fragment`, `antique_coin`, `gold_tooth`, `old_locket`, `pocket_watch`, `mourning_ring`, `human_skull`, `cursed_idol` | Loot | Graves |
@@ -57,7 +58,7 @@ To sell an item in an ox_inventory shop, add a line such as `{ name = 'antipsych
 
 ### Upgrading from an older version
 
-1. Compare `install/items.lua` with your `ox_inventory/data/items.lua` and copy over what is new or different: `silver_crucifix` changed in 1.3.0, and `chris_edwards_card` was added in 1.7.0.
+1. Compare `install/items.lua` with your `ox_inventory/data/items.lua` and copy over what is new or different: `silver_crucifix` changed in 1.3.0, `chris_edwards_card` was added in 1.7.0 and `cemetery_brochure` in 1.15.0.
 2. Copy any new icons from `install/images/` to `ox_inventory/web/images/`.
 3. Restart the whole server. If no items changed, `refresh` and then `ensure cr_graverobbing` is enough.
 
@@ -96,6 +97,10 @@ Using the card shows a picture, and turning it over tells his story. To use a ph
 
 Chris Edwards was a real Rockstar Leeds artist and the bench is his real memorial, so keep the text about him in `locales/` true and kind, in every language.
 
+### The brochure
+
+A visitor guide to Hill Valley Cemetery to give to players. It hints at loot and surprises without spoiling them, and says what the cemetery thinks of grave robbers. Players read it with `/brochure`, or by using the item. On the Brochure page of the admin panel you can hand it out, switch the command off for players, and copy the text for Discord. `install/brochure/` has it as pictures, in English.
+
 ### Who sees what
 
 | Everyone nearby | Only the robber |
@@ -115,6 +120,8 @@ Members of `group.admin` can use both commands. Changes apply straight away and 
 | Page | What you can change |
 |---|---|
 | Overview | Who is robbing right now, cooldowns |
+| Guide | Nothing: it checks the setup and explains everything, secrets included, with your own settings filled in |
+| Brochure | Read it, hand it out, copy it for Discord, and `/brochure` for players |
 | General | Tools, night hours, digging and searching times, cooldowns, hourly limit, shovel wear, the odds and payouts for disturbing the body, the reverend's reward |
 | Difficulty | Skill test: timing window, marker speed, hits per scoop and miss penalty, with Easy to Brutal presets |
 | Loot | Items, amounts, weights with live odds, tiers, greed bonus |
@@ -128,7 +135,7 @@ Members of `group.admin` can use both commands. Changes apply straight away and 
 
 ## Languages
 
-Prompts, messages and the card come in English (`en`), German (`de`), Spanish (`es`), French (`fr`), Italian (`it`) and Brazilian Portuguese (`pt-br`). The translations were written by Claude, so corrections from native speakers are very welcome.
+Prompts, messages, the card and the brochure come in English (`en`), German (`de`), Spanish (`es`), French (`fr`), Italian (`it`) and Brazilian Portuguese (`pt-br`). The translations were written by Claude, so corrections from native speakers are very welcome.
 
 - **Let each player choose:** set `setr ox:userLocales 1` where ox_lib is configured and restart the server. Players then type `/ox_lib` and pick a language. It applies straight away, and to every resource that uses ox_lib's text.
 - **Set one for everybody:** `setr ox:locale "de"`. Players who have not chosen get this one.

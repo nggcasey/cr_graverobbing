@@ -4,6 +4,7 @@ local State = require 'client.state'
 local FX = require 'client.fx'
 local Detect = require 'client.detect'
 local Scares = require 'client.scares'
+local Brochure = require 'client.brochure'
 
 local panelOpen = false
 
@@ -37,7 +38,7 @@ end)
 -- The page can only reach these server requests, and the server checks the ACE on every one of them.
 local ALLOWED = {
     refresh = true, saveSection = true, saveLoot = true, addCemetery = true, editCemetery = true,
-    deleteCemetery = true, resetCooldowns = true, mind = true,
+    deleteCemetery = true, resetCooldowns = true, mind = true, brochure = true,
 }
 
 RegisterNUICallback('request', function(body, reply)
@@ -46,6 +47,17 @@ RegisterNUICallback('request', function(body, reply)
     local result = call(body.name, args[1], args[2])
     if result.error then result.message = locale(result.error, result.detail) end
     reply(result)
+end)
+
+---Shows the brochure as players see it, then brings the panel back.
+RegisterNUICallback('previewBrochure', function(_, reply)
+    reply({})
+    if State.threat or State.busy or State.talking then return end
+    closePanel()
+    CreateThread(function()
+        Brochure.read()
+        openPanel()
+    end)
 end)
 
 ---Plays a scare on the admin only. The one exception is the Vinewood Zombie, whom everyone nearby can see.

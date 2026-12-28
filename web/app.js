@@ -309,6 +309,8 @@ const pages = {
         el('button', { class: 'quiet', onclick: async () => { const r = await request('resetCooldowns'); if (!r.error) { toast('All cooldowns cleared'); refresh(); } } }, 'Clear all cooldowns')),
     ];
   } },
+  guide: { label: 'Guide', render: renderGuide },
+  brochure: { label: 'Brochure', render: renderBrochure },
   general: section('general'),
   loot: { label: 'Loot', init() { draft = { loot: copy(data.loot), lootRules: copy(data.settings.lootRules) }; }, async save() {
     const known = new Set(data.items.map((i) => i.name));
@@ -413,6 +415,141 @@ function renderCemeteries() {
   ];
 }
 
+/* "**bold**" becomes bold; everything stays plain text. */
+const rich = (text) => text.split('**').map((part, i) => (i % 2 ? el('b', {}, part) : part));
+
+/* The numbers come from the live settings, so the guide cannot go out of date. */
+function renderGuide() {
+  const { general: g, difficulty: d, scares: s, mind: m, police: p, immersion } = data.settings;
+  const has = (name) => data.items.some((i) => i.name === name), on = (v, yes, no) => (v ? yes : no);
+  const items = ['shovel', 'antipsychotics', 'silver_crucifix', 'chris_edwards_card', 'cemetery_brochure'].filter((name) => !has(name));
+  const open = data.cemeteries.filter((c) => c.enabled).length;
+  const checks = [
+    [g.enabled, on(g.enabled, 'Grave robbing is switched on.', 'Grave robbing is switched off. Turn it on under General.')],
+    [open > 0, on(open, `${open} ${open === 1 ? 'cemetery is' : 'cemeteries are'} open.`, 'No cemetery is open. Add or open one under Cemeteries.')],
+    [!items.length, items.length ? `ox_inventory does not know: ${items.join(', ')}. Add them from install/items.lua and restart the server.` : 'ox_inventory knows all the items.'],
+    [data.chapel, on(data.chapel, 'The chapel door is set.', 'The chapel door is not set. Stand at it, facing it, and use /gravechapel. Until then the wallet is returned on open ground nearby.')],
+    [null, `Players need a way to get ${g.shovelItem ? `the digging tool (${g.shovelItem}) and ` : ''}antipsychotics. This script does not sell anything, so add them to a shop, a pharmacy or the EMS armoury in ox_inventory yourself. Without the pills, only an admin, the reverend or an EMS script can stop hallucinations.`],
+  ];
+  const chapters = [
+    ['How a robbery goes', [
+      `**Start:** ${g.nightOnly ? `between ${g.nightStart}:00 and ${g.nightEnd}:00` : 'at any hour'}, look at a headstone with ox_target, or use the shovel while facing one.`,
+      `**Dig:** ${g.scoops} clean scoops. Each needs ${d.hits} good ${d.hits === 1 ? 'hit' : 'hits'} with E.${d.penalty ? ` A miss makes noise and drops ${d.penalty} ${d.penalty === 1 ? 'scoop' : 'scoops'} of soil back into the hole.` : ' A miss makes noise.'}`,
+      '**Open:** press E four times to smash the lid.',
+      `**Search:** hold E, up to ${g.maxSearches} ${g.maxSearches === 1 ? 'time' : 'times'}. Every extra search has better loot, more dread and more chance of a witness.`,
+      g.bodyEnabled ? '**The body:** G lifts it out, and G again checks underneath. Use ox_target on it to frisk it or take a selfie. Each one either pays or punishes.' : '**The body** cannot be lifted out at the moment. That is under General.',
+      `**Limits:** the same grave can be robbed again after ${g.graveCooldown} minutes. ${g.hourlyLimit ? `Each player gets ${g.hourlyLimit} coffins an hour.` : 'There is no hourly limit.'} Restarting the script clears the grave cooldowns.`,
+    ]],
+    ['Secrets players should find out for themselves', [
+      '**Zombies** run from a silver crucifix, which turns up in graves. Use it and face them until they fall apart.',
+      '**Ghosts** cannot be shot. Hold a flashlight beam on them, or outrun them.',
+      `**The Vinewood Zombie** sometimes climbs out and offers therapy for $20. ${s.w_actor ? `His weight among the big scares is ${s.w_actor}.` : 'His weight is 0, so he never appears.'}`,
+      '**If they pay him,** they get a vision of the bench on the hill. A wallet is under it, and only they can see it.',
+      `**If they return it** to the chapel, the reverend gives them $${g.walletMin} to $${g.walletMax}, a keepsake card and a blessing that cures everything.`,
+      '**If they refuse him,** he insults them and hints at what they missed. If they attack or ignore him, he runs off.',
+      'The brochure hints that there is more going on, but names none of this. Players read it with /brochure or as an item.',
+    ]],
+    ['Dread and hallucinations', [
+      '**Dread** belongs to one grave. Noise, greed and disturbing the body raise it, and it makes scares more likely.',
+      m.enabled ? `**Torment** is the ${m.gain}% of it that stays with the character. From ${m.threshold} torment, every grave risks hallucinations.` : '**Hallucinations are switched off** at the moment.',
+      `**Hallucinations** come every ${m.everyMin} to ${m.everyMax} minutes, wherever the character is, and survive relogs and restarts.`,
+      '**The cure** is one antipsychotic pill. The game tells the player so after every episode.',
+      'You can check, cure or afflict one player at the bottom of the Hallucinations page.',
+    ]],
+    ['What other players can see', [
+      '**Within 100 m:** the open grave, coffin, body, lantern and tools. The coffin comes into view at 60 m.',
+      '**Within 60 m:** the Vinewood Zombie and the reverend, with their voices.',
+      '**Only the robber:** zombies, ghosts, jump scares, hallucinations, the vision and the wallet. If somebody seems to be fighting thin air, that is working as intended.',
+      'An opened grave stays visible for 10 minutes. Nothing shows inside instances (other routing buckets).',
+    ]],
+    ['Police', [
+      p.minCops ? `At least ${p.minCops} police must be on duty before anyone can dig. There are ${data.police} now.` : 'No police need to be on duty.',
+      `**Chances of being noticed:** ${p.startChance}% on starting, ${p.noiseChance}% per bad scoop, ${p.openChance}% on opening and ${p.greedChance}% per extra search, with at most ${p.maxAlerts} ${p.maxAlerts === 1 ? 'alert' : 'alerts'} per grave.`,
+      `Officers are told after ${p.delay} seconds, and the location is blurred by ${p.offset} m.`,
+    ]],
+    ['Setting the mood', [
+      '**Too hard or too easy?** Pick a level under Difficulty.',
+      '**Too scary?** Lower the chances under Scares, or the jump scare volume and flash. You can try every scare on yourself there.',
+      `**Too rich?** Lower the weights under Loot. The chances update as you type.`,
+      `**Players dying?** Hauntings ${s.lethal ? 'can kill at the moment' : 'cannot kill at the moment'}. That is under Scares.`,
+      `**Voices:** character voice lines are ${immersion.voices ? 'on' : 'off'}. That is under Immersion.`,
+    ]],
+    ['Adding a cemetery', [
+      'Stand in the middle of it, then name it and set a radius at the bottom of the Cemeteries page.',
+      'Headstones the script recognises work straight away. For others, choose Place and mark graves.',
+      '**Saved graves only** limits a cemetery to the graves you marked.',
+    ]],
+    ['When something is wrong', [
+      '**Nobody can dig:** check the hours, the police on duty, the cooldowns on the Overview page and that they have the digging tool.',
+      '**Loot never appears:** the server console lists items ox_inventory does not know.',
+      '**Zombies, bodies or the reverend are missing:** your anticheat may be blocking local peds. Allow this resource.',
+      '**A player cannot stop hallucinating:** cure them on the Hallucinations page.',
+      '**After an update:** use refresh, then ensure cr_graverobbing. New items need a full server restart.',
+    ]],
+  ];
+  return [
+    el('h2', {}, 'Guide'),
+    el('p', { class: 'lead' }, 'For admins only, because it is full of spoilers. Numbers are your saved settings. For players there is the brochure.'),
+    el('ul', { class: 'checks' }, checks.map(([ok, text]) => el('li', { class: ok ? '' : 'todo' }, el('b', {}, ok ? 'Ready' : ok === null ? 'Up to you' : 'To do'), el('span', {}, text)))),
+    el('div', { class: 'guide' }, chapters.map(([title, lines], i) => el('details', { open: i === 0 }, el('summary', {}, title), el('ul', {}, lines.map((line) => el('li', {}, rich(line))))))),
+  ];
+}
+
+function renderBrochure() {
+  const target = el('input', { type: 'number', min: 1, step: 1, placeholder: 'You', 'aria-label': 'Player ID, empty for yourself' });
+  let amount = 1;
+  const give = async () => {
+    const id = target.value.trim() ? parseInt(target.value, 10) : null;
+    const r = await request('brochure', amount, id);
+    if (!r.error) toast(`${amount} ${amount === 1 ? 'brochure' : 'brochures'} given to ${r.name}`);
+  };
+  const known = data.items.some((i) => i.name === 'cemetery_brochure');
+  const box = el('textarea', { class: 'copybox', readOnly: true, 'aria-label': 'Brochure text' });
+  const parts = el('div', { class: 'tools' });
+  const write = async (language) => {
+    const [first, second] = await brochureText(language);
+    box.value = `${first}\n\n${second}`;
+    parts.replaceChildren(...[['Copy part 1', first], ['Copy part 2', second], ['Copy all of it', box.value]].map(([label, text]) => el('button', { class: 'quiet', onclick: () => toast(...(copyText(text) ? [`Copied, ${text.length} characters`] : ['Copying did not work. Select the text below and press Ctrl+C.', true])) }, label)));
+  };
+  write('en');
+  return [
+    el('h2', {}, 'Brochure'),
+    el('p', { class: 'lead' }, 'A visitor guide to Hill Valley Cemetery for players. It hints at loot and surprises, says what the cemetery thinks of grave robbers, and spoils nothing.'),
+    el('div', { class: 'tools' }, el('button', { class: 'primary', onclick: () => post('previewBrochure') }, 'Read it')),
+    el('h3', {}, 'Hand some out'),
+    el('p', { class: 'lead' }, known ? 'Players use it from their inventory to read it, and can pass it on. Leave the player ID empty to get them yourself.' : 'ox_inventory does not know the brochure yet. Add cemetery_brochure from install/items.lua and restart the server.'),
+    el('div', { class: 'tools' }, 'Amount', number(amount, { min: 1, max: 50 }, (v) => { amount = v; }), 'Player ID', target, el('button', { class: 'quiet', disabled: !known, onclick: give }, 'Give')),
+    el('h3', {}, 'Command'),
+    el('div', { class: 'tools' }, toggle(data.settings.general.brochureCommand, 'Players can use /brochure', async (v) => { const r = await request('saveSection', 'general', { brochureCommand: v }); if (!r.error) { data.settings.general = r.values; toast('Saved'); } }), 'Players can read it with /brochure. Admins always can.'),
+    el('h3', {}, 'Copy it for Discord'),
+    el('p', { class: 'lead' }, 'Formatted for Discord. The whole text is too long for one normal message, so post the two parts one after the other. To post it as pictures instead, use the ones in the script folder under install/brochure.'),
+    el('div', { class: 'tools' }, 'Language', el('div', { style: 'width: 210px' }, picker('en', LANGUAGES, write, { search: false }))),
+    parts, box,
+    el('p', { class: 'lead' }, 'In game, every player reads it in the language they chose. To change what it says, edit the brochure_ lines in locales.'),
+  ];
+}
+
+const LANGUAGES = [['en', 'English'], ['de', 'Deutsch'], ['es', 'Español'], ['fr', 'Français'], ['it', 'Italiano'], ['pt-br', 'Português (Brasil)']].map(([value, label]) => ({ value, label }));
+
+/** The brochure as two Discord messages, each within the 2000 characters Discord allows. */
+async function brochureText(language) {
+  const t = await (await fetch(`../locales/${language}.json`)).json();
+  const panel = (i) => { const [title, ...lines] = t[`brochure_${i}`].split('\n'); return `## ${title}\n${lines.join('\n')}`; };
+  return [
+    [`# ${t.brochure_name}`, `**${t.brochure_place}**`, `*${t.brochure_tagline}*`, panel(1), panel(2), panel(3)].join('\n'),
+    [panel(4), panel(5), panel(6), `-# ${t.brochure_small}`].join('\n'),
+  ];
+}
+
+// the clipboard API is not available inside the game, so this goes the old way
+function copyText(text) {
+  const area = el('textarea', { value: text, style: 'position: fixed; opacity: 0' }), before = document.activeElement;
+  $('panel').append(area); area.select();
+  const ok = document.execCommand('copy');
+  area.remove(); before?.focus?.({ preventScroll: true });
+  return ok;
+}
+
 function draw() {
   $('nav').replaceChildren(...Object.keys(pages).map((id) => el('button', { 'aria-current': String(id === page), onclick: () => go(id) }, pages[id].label)));
   $('status').textContent = data.settings.general.enabled ? 'Open for business' : 'Switched off';
@@ -506,8 +643,50 @@ window.addEventListener('keydown', (e) => {
   else if (holding >= 0 && e.key === 'ArrowLeft') turn(-1);
 });
 
+// The brochure: the cover, then the inside, then the back.
+const ART = { grounds: 'grounds', plots: 'plots', rules: 'rules', crook: 'thief', fate: 'night', call: 'call' };
+let leaflet = null, spread = 0;
+function leaf(kind, text, { fine, motto } = {}) {
+  const [title, ...lines] = text.split('\n');
+  return el('section', { class: `leaf ${kind}` }, el('img', { src: `brochure/${ART[kind]}.svg`, alt: '' }), el('h2', {}, title), lines.map((line) => el('p', {}, rich(line))), fine ? el('p', { class: 'fine' }, fine) : null, motto ? el('p', { class: 'motto' }, motto) : null);
+}
+function unfold(to) {
+  if (to < 0 || to > 2) return;
+  const forward = to >= spread, [a, b, c, d, e, f] = leaflet.panels;
+  spread = to;
+  $('leaflet').replaceChildren(...[
+    () => [el('section', { class: 'leaf cover' }, el('img', { src: 'brochure/cover.svg', alt: '' }), el('h2', {}, leaflet.name), el('p', { class: 'place' }, leaflet.place), el('p', { class: 'tagline' }, leaflet.tagline), el('p', { class: 'take' }, leaflet.take))],
+    () => [leaf('grounds', a, { motto: leaflet.tagline }), leaf('plots', b), leaf('rules', c)],
+    () => [leaf('crook', d), leaf('fate', e), leaf('call', f, { fine: leaflet.small })],
+  ][to]());
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $('leaflet').animate([{ transform: `perspective(1800px) rotateY(${forward ? 38 : -38}deg) scale(.94)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: 'ease-out' });
+}
+// as large as the screen allows, whatever its size
+const fit = () => { $('leaflet').style.zoom = Math.min(innerHeight / 900, innerWidth / 1280); };
+window.addEventListener('resize', fit);
+function showBrochure({ brochure }) {
+  $('brochure').hidden = !brochure;
+  leaflet = brochure || null;
+  if (!brochure) return;
+  $('leafletHint').textContent = brochure.hint;
+  fit();
+  spread = 0; unfold(0);
+}
+// the left third goes back, the rest goes on; after the back it is folded up again
+$('leaflet').onclick = (e) => {
+  const box = $('leaflet').getBoundingClientRect();
+  if (spread && e.clientX < box.left + box.width / 3) unfold(spread - 1); else unfold((spread + 1) % 3);
+};
+$('brochure').onclick = (e) => { if (e.target === $('brochure')) post('closeBrochure'); };
+window.addEventListener('keydown', (e) => {
+  if (!leaflet) return;
+  if (e.key === 'Escape' || e.key === 'Backspace') post('closeBrochure');
+  else if (e.key === 'ArrowRight') unfold(spread + 1);
+  else if (e.key === 'ArrowLeft') unfold(spread - 1);
+});
+
 const actions = {
-  play, update, stop, flash, glow, caption, wallet: showWallet, card: showCard,
+  play, update, stop, flash, glow, caption, wallet: showWallet, card: showCard, brochure: showBrochure,
   dread: ({ value }) => { $('vignette').style.opacity = value * 0.9; },
   open: (m) => {
     data = m.data;

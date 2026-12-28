@@ -80,6 +80,14 @@
 		description = 'It was facing the other way when you put it down.',
 	},
 
+	['cemetery_brochure'] = {
+		label = 'Cemetery Brochure',
+		weight = 5,
+		consume = 0,
+		description = 'Hill Valley Cemetery: your last address with an ocean view.',
+		client = { export = 'cr_graverobbing.useBrochure' },
+	},
+
 	['chris_edwards_card'] = {
 		label = 'Chris Edwards Card',
 		weight = 5,
