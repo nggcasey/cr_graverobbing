@@ -643,6 +643,7 @@ local function approachBody(away)
     if not body then return end
     local _, right = Scene.basis(State.session.heading)
     local x, y = at.x - right.x * 0.7, at.y - right.y * 0.7
+    if away then x, y = Selfie.spot(body, x, y) end
     return walkTo(x, y, at.z, away and vec3(x - right.x * 5.0, y - right.y * 5.0, at.z) or at) < 2.0
 end
 
@@ -681,6 +682,7 @@ local function selfie(pose)
     local undo, snap = Selfie.strike(pose, body)
     FX.subtitle(locale('selfie_cheese'), 1600)
     local ready = work(1700)
+    Corpse.calm(body, true) -- a fly right in front of the lens looks like a bat
     local clear = ready and snap()
     local reply = ready and work(700) and ask('selfie', session)
     if reply then
@@ -693,6 +695,7 @@ local function selfie(pose)
         Wait(900)
     end
     undo()
+    Corpse.calm(body, false)
     setTool(false)
     if not reply then return end
 
