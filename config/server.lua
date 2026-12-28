@@ -30,8 +30,31 @@ return {
     -- This one is only open ground close to the chapel.
     chapel = { x = -1695.53, y = -295.75, z = 50.81, heading = 0.0 },
 
-    -- Custom police integration. Return true if you handled the alert yourself.
-    ---@param data { coords: vector3, message: string, title: string, code: string, reason: string }
+    -- Your own police integration, used when "My own" is chosen as the dispatch system on the Police page of /graveadmin.
+    -- Runs on the server, after the delay set there. What it gets:
+    --
+    --   data.coords   vector3  somewhere near the grave, blurred by the setting on the Police page
+    --   data.radius   number   metres around coords that are sure to include the grave
+    --   data.seconds  number   how long the blip should stay
+    --   data.title    string   for example "Disturbance at a cemetery", in the language of the server
+    --   data.message  string   one sentence about what was seen or heard, in the language of the server
+    --   data.code     string   '10-31'
+    --   data.place    string   name of the cemetery
+    --   data.reason   string   start, noise, open, greed, thud or flash
+    --
+    -- What to return:
+    --   true      you told the police yourself
+    --   'client'  run customDispatch in config/client.lua, on the game of one officer who is on duty. For dispatch
+    --             scripts that can only be called from a client
+    --   false     use the built-in alert
+    --
+    -- Example for a script with a server event or export. Use the names from its own documentation:
+    --
+    --   TriggerEvent('my_dispatch:server:newCall', {
+    --       code = data.code, title = data.title, description = data.message, coords = data.coords, jobs = { 'police' },
+    --       blip = { sprite = 310, colour = 1, radius = data.radius, time = data.seconds },
+    --   })
+    --   return true
     customDispatch = function(data)
         return false
     end,

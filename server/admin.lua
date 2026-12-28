@@ -6,6 +6,8 @@ local Validate = require 'server.validate'
 local Security = require 'server.security'
 local Sessions = require 'server.sessions'
 local Mind = require 'server.mind'
+local Police = require 'server.police'
+local Wallet = require 'server.wallet'
 local Language = require 'server.language'
 
 local BROCHURE = 'cemetery_brochure'
@@ -44,7 +46,7 @@ local function snapshot()
     for _, grave in pairs(Store.graves) do perCemetery[grave.cemetery] = (perCemetery[grave.cemetery] or 0) + 1 end
     return {
         settings = Store.settings, loot = Store.loot, cemeteries = Store.cemeteryList(), graveCounts = perCemetery,
-        chapel = Store.chapel ~= nil, overview = Sessions.overview(), police = exports.qbx_core:GetDutyCountType('leo') or 0,
+        chapel = Store.chapel ~= nil, overview = Sessions.overview(), police = exports.qbx_core:GetDutyCountType('leo') or 0, dispatch = Police.status(),
     }
 end
 
@@ -174,6 +176,20 @@ register('mind', true, function(_, target, action)
     return { name = GetPlayerName(target), torment = mind.torment, afflicted = mind.afflicted, audit = ('%s player %d'):format(action, target) }
 end)
 
+---The Vinewood Zombie comes to the admin who asked for him, and can be paid like any other time.
+register('meet', true, function(src)
+    local player = exports.qbx_core:GetPlayer(src)
+    if not player then return { error = 'no_player' } end
+    Wallet.offer(player.PlayerData.citizenid, GetEntityCoords(GetPlayerPed(src)))
+    return {}
+end)
+
+---Sends the police a call from where the admin stands, through whatever dispatch system is set.
+register('testAlert', true, function(src)
+    local via, officers = Police.test(GetEntityCoords(GetPlayerPed(src)))
+    return { via = via, officers = officers, audit = via }
+end)
+
 ---Puts brochures in the pockets of one player, or of the admin when no player is given.
 register('brochure', true, function(src, amount, target)
     if math.type(amount) ~= 'integer' or amount < 1 or amount > 50 then return { error = 'bad_request' } end
@@ -186,7 +202,7 @@ register('brochure', true, function(src, amount, target)
     return { name = GetPlayerName(target), audit = ('%d to player %d'):format(amount, target) }
 end)
 
-lib.addCommand('brochure', { help = 'Read the Hill Valley Cemetery brochure' }, function(src)
+lib.addCommand('brochure', { help = locale('command_brochure') }, function(src)
     if src == 0 or not Security.allow(src, 'brochure', 5000, 3) then return end
     if not Store.settings.general.brochureCommand and not isAdmin(src) then
         return exports.qbx_core:Notify(src, Language.text(src, 'cannot_now'), 'error')

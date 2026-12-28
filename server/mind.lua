@@ -12,13 +12,18 @@ local Mind = {}
 local minds = {} ---@type table<string, { torment: number, afflicted: boolean, at: number }> by citizenid
 
 ---Reads a character's state, applying whatever has faded since it was last looked at. May wait on the database.
+---When that fails, the character counts as healthy for now and `unread` keeps it from replacing what is saved.
 local function load(cid)
     if not minds[cid] then
         local ok, row = pcall(function()
             return MySQL.single.await('SELECT `torment`, `afflicted`, `updated_at` FROM `graverobbing_minds` WHERE `citizenid` = ?', { cid })
         end)
         if not minds[cid] then -- another request may have loaded it while this one waited
-            row = ok and row or {}
+            if not ok then
+                lib.print.error(('could not read the torment of a character, trying again later: %s'):format(row))
+                return { torment = 0.0, afflicted = false, at = os.time(), unread = true }
+            end
+            row = row or {}
             minds[cid] = {
                 torment = tonumber(row.torment) or 0.0, at = tonumber(row.updated_at) or os.time(),
                 afflicted = row.afflicted == true or row.afflicted == 1,
@@ -35,6 +40,7 @@ local function load(cid)
 end
 
 local function save(cid, mind)
+    if mind.unread then return end
     MySQL.prepare('INSERT INTO `graverobbing_minds` (`citizenid`, `torment`, `afflicted`, `updated_at`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `torment` = VALUES(`torment`), `afflicted` = VALUES(`afflicted`), `updated_at` = VALUES(`updated_at`)', {
         cid, mind.torment, mind.afflicted and 1 or 0, mind.at,
     })
@@ -97,6 +103,7 @@ function Mind.treat(src, full, silent)
     -- always ends below the threshold, so one more grave does not undo the treatment by itself
     mind.torment = full and 0.0 or math.max(0.0, math.min(mind.torment - s.pillPower, s.threshold - 1.0))
     mind.afflicted = false
+    if full and mind.unread then mind.unread, minds[cid] = nil, mind end -- cured of everything, whatever was saved
     save(cid, mind)
     push(cid, mind, not silent and 'treated' or nil)
     return true

@@ -38,15 +38,29 @@ function Store.graveCount()
     return count
 end
 
----What clients need to run the activity. Loot and police odds are never included.
+-- The settings a player's game works with. All others, such as the odds of loot, police, scares and falling ill, stay here.
+local PUBLIC = {
+    general = { 'enabled', 'nightOnly', 'nightStart', 'nightEnd', 'shovelItem', 'scoopSeconds', 'searchSeconds', 'maxSearches', 'bodyEnabled' },
+    difficulty = { 'sweetSpot', 'sweeps', 'hits' },
+    scares = { 'enabled', 'intensity', 'lethal', 'zombieMin', 'zombieMax', 'zombieHealth', 'zombieDamage', 'zombieRunners', 'ghostSpeed', 'ghostDamage', 'ghostSeconds', 'hauntMinutes' },
+    mind = { 'enabled', 'everyMin', 'everyMax', 'chaseChance', 'hurts' },
+}
+
+local function shared(section)
+    local out = {}
+    for _, key in ipairs(PUBLIC[section]) do out[key] = Store.settings[section][key] end
+    return out
+end
+
+---What clients need to run the activity.
 function Store.public()
     local s = Store.settings
     return {
-        general = s.general,
-        difficulty = s.difficulty,
+        general = shared('general'),
+        difficulty = shared('difficulty'),
         immersion = s.immersion,
-        scares = s.scares,
-        mind = s.mind,
+        scares = shared('scares'),
+        mind = shared('mind'),
         cemeteries = Store.cemeteryList(),
         graves = Store.graveList(),
     }

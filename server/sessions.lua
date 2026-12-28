@@ -22,19 +22,25 @@ local Nearby = require 'server.nearby'
 local Sessions = {}
 
 local active = {}    ---@type table<number, table> by player
-local resting = {}   ---@type table[] graves on cooldown: { x, y, z, untilTime }
+local resting = {}   ---@type table[] graves on cooldown: { x, y, z, hole, untilTime }
 local scenes = {}    ---@type table<string, table> dug-up graves, shown to whoever is close
 local readyAt = {}   ---@type table<string, number> citizenid -> os.time
 local history = {}   ---@type table<string, number[]> citizenid -> opened coffins in the last hour
+local flawless = {}  ---@type table<string, number> citizenid -> clean scoops in a row
 local serial = 0
 
 local MAX_AWAY = 4.0          -- the furthest a coffin can come up from its headstone
 local SAME_GRAVE = 1.2        -- two claims closer than this are the same grave
+local STOREY = 12.0           -- height does not make another grave, unless it is this much
+local HOLE_LONG, HOLE_WIDE = 0.75, 0.25 -- the core of a coffin, from its middle. Neighbours that lean together may touch
+local PATCH, PATCH_MOST = 4.0, 5 -- this many robbed graves this close together, and the rest of the patch has to wait too
 local SCENE_LINGER = 600      -- seconds an opened grave stays visible
 local SEE, FORGET = 100.0, 130.0 -- metres; clients build the props at 60
 local IDLE_LIMIT = 480        -- seconds before a forgotten session is closed
 local LEASH = 110.0           -- running from a zombie is fine, driving home is not
 local OPEN_MS = 3000          -- fastest a coffin can be broken open
+local SCOOP_SHARE = 0.9       -- a scoop always takes the full time, however well it goes
+local FLAWLESS = 60           -- this many clean scoops in a row are worth a line in the log
 
 local MINOR = { { 'whisper', 30 }, { 'knock', 22 }, { 'apparition', 18 }, { 'crows', 12 }, { 'light', 12 }, { 'steps', 14 } }
 local MAJOR = { 'jumpscare', 'zombies', 'ghost', 'blackout', 'actor' }
@@ -126,7 +132,34 @@ end
 
 local function near(a, x, y, z)
     local dx, dy, dz = a.x - x, a.y - y, a.z - z
-    return dx * dx + dy * dy < SAME_GRAVE * SAME_GRAVE and math.abs(dz) < 3.0
+    return dx * dx + dy * dy < SAME_GRAVE * SAME_GRAVE and math.abs(dz) < STOREY
+end
+
+---Whether two coffins would lie in the same ground.
+---@param a { x: number, y: number, z: number, dx: number, dy: number } middle, and which way the long side runs
+local function overlap(a, b)
+    if math.abs(a.z - b.z) >= STOREY then return false end
+    local x, y = b.x - a.x, b.y - a.y
+    local cos, sin = math.abs(a.dx * b.dx + a.dy * b.dy), math.abs(a.dx * b.dy - a.dy * b.dx)
+    local long, wide = HOLE_LONG + HOLE_LONG * cos + HOLE_WIDE * sin, HOLE_WIDE + HOLE_LONG * sin + HOLE_WIDE * cos
+    return math.abs(x * a.dx + y * a.dy) < long and math.abs(y * a.dx - x * a.dy) < wide
+        and math.abs(x * b.dx + y * b.dy) < long and math.abs(y * b.dx - x * b.dy) < wide
+end
+
+---The server cannot see headstones that are part of the map, so a claim could be invented right next to a robbed grave.
+---Its coffin may not lie where another one already did, and one patch of ground only holds so many graves.
+---@param hole table where the coffin would go, as for `overlap`
+local function groundUsed(grave, hole)
+    for _, session in pairs(active) do
+        if overlap(session.hole, hole) then return 'grave_busy' end
+    end
+    local close = 0
+    for i = 1, #resting do
+        if overlap(resting[i].hole, hole) then return 'grave_empty' end
+        local dx, dy = resting[i].x - grave.x, resting[i].y - grave.y
+        if dx * dx + dy * dy < PATCH * PATCH and math.abs(resting[i].z - grave.z) < STOREY then close = close + 1 end
+    end
+    if close >= PATCH_MOST then return 'ground_tired' end
 end
 
 local function graveBusy(x, y, z)
@@ -143,7 +176,7 @@ local function graveBusy(x, y, z)
     end
 end
 
----Turns a client's request into a grave the server accepts.
+---Turns a client's request into a grave the server accepts. `saved` ones were marked by an admin, so they are known to exist.
 ---@return table? grave, string? reason
 local function resolveGrave(src, request)
     if type(request) ~= 'table' then return nil, 'bad_request' end
@@ -153,7 +186,7 @@ local function resolveGrave(src, request)
         if not grave then return nil, 'bad_request' end
         local cemetery = Store.cemeteries[grave.cemetery]
         if not cemetery or not cemetery.enabled then return nil, 'no_grave' end
-        return { x = grave.x, y = grave.y, z = grave.z }
+        return { x = grave.x, y = grave.y, z = grave.z, saved = true }
     end
 
     local x, y, z = Validate.coords(request.coords)
@@ -163,7 +196,7 @@ local function resolveGrave(src, request)
     if not cemetery then return nil, 'no_grave' end
 
     for _, grave in pairs(Store.graves) do
-        if near(grave, x, y, z) then return { x = grave.x, y = grave.y, z = grave.z } end
+        if near(grave, x, y, z) then return { x = grave.x, y = grave.y, z = grave.z, saved = true } end
     end
 
     if cemetery.locked then return nil, 'no_grave' end
@@ -203,7 +236,7 @@ local function rollScare(session, percent, kind)
     if not pick then return end
     session.majors = session.majors + 1
     session.played[pick] = true
-    if pick == 'actor' then Wallet.offer(session.cid) end
+    if pick == 'actor' then Wallet.offer(session.cid, session.grave) end
 
     if pick == 'zombies' then
         return pick, math.random(s.zombieMin, s.zombieMax)
@@ -326,15 +359,20 @@ function Sessions.start(src, request)
         if far >= 1.0 and far <= MAX_AWAY then dx, dy, away = sx / far, sy / far, far end
     end
 
+    local hole = { x = grave.x + dx * away, y = grave.y + dy * away, z = grave.z, dx = dx, dy = dy }
+    local used = not grave.saved and groundUsed(grave, hole)
+    if used then return { error = used } end
+
     serial = serial + 1
     local scene = {
-        id = ('g%d'):format(serial), x = grave.x + dx * away, y = grave.y + dy * away, z = pos.z,
+        id = ('g%d'):format(serial), x = hole.x, y = hole.y, z = pos.z,
         heading = math.deg(math.atan(dx, -dy)) % 360, progress = 0.0, opened = false, tool = 'shovel', owner = src,
     }
 
     local session = {
         token = ('%x%x%x'):format(math.random(0x1000000, 0xfffffff), math.random(0x1000000, 0xfffffff), serial),
-        cid = cid, grave = vec3(grave.x, grave.y, grave.z), scene = scene, stage = 'scoop',
+        cid = cid, grave = vec3(grave.x, grave.y, grave.z), hole = hole, scene = scene, stage = 'scoop',
+        pace = general.scoopSeconds, -- an admin may change it while they dig
         done = 0, noise = 0, searches = 0, alerts = 0, majors = 0, played = {}, looted = false,
     }
     touch(session)
@@ -350,7 +388,7 @@ end
 
 function Sessions.scoop(src, token, clean)
     local general = Store.settings.general
-    local session, reason = step(src, token, 'scoop', general.scoopSeconds * 1000 * 0.7)
+    local session, reason = step(src, token, 'scoop', math.min(general.scoopSeconds, active[src] and active[src].pace or 0) * 1000 * SCOOP_SHARE)
     if not session then return { error = reason } end
     if not hasItem(src, general.shovelItem) then
         close(src, 'need_shovel')
@@ -359,6 +397,12 @@ function Sessions.scoop(src, token, clean)
     touch(session)
 
     local lost = 0
+    -- The skill test runs on the player's own computer, so a perfect digger cannot be told from a cheater. Only tell the admins.
+    flawless[session.cid] = clean == true and (flawless[session.cid] or 0) + 1 or 0
+    if clean == true and flawless[session.cid] % FLAWLESS == 0 then
+        Security.log(src, 'cr_graverobbing:suspicious', ('%d scoops in a row without a miss'):format(flawless[session.cid]))
+    end
+
     if clean ~= true then
         session.noise = session.noise + 1
         lost = math.min(session.done, Store.settings.difficulty.penalty)
@@ -438,7 +482,7 @@ function Sessions.open(src, token)
     session.stage = 'search'
     session.scene.opened, session.scene.tool = true, nil
 
-    resting[#resting + 1] = { x = session.grave.x, y = session.grave.y, z = session.grave.z, untilTime = now + general.graveCooldown * 60 }
+    resting[#resting + 1] = { x = session.grave.x, y = session.grave.y, z = session.grave.z, hole = session.hole, untilTime = now + general.graveCooldown * 60 }
     readyAt[session.cid] = now + general.playerCooldown
     history[session.cid] = history[session.cid] or {}
     table.insert(history[session.cid], now)

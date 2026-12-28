@@ -10,6 +10,7 @@ local State = require 'client.state'
 local Scene = require 'client.scene'
 local Detect = require 'client.detect'
 local Effects = require 'client.fx'
+local Hole = require 'client.hole'
 
 -- The usual effects, but these remember what the film set made, so that only that is cleared away afterwards.
 local made = {}
@@ -401,6 +402,7 @@ local function everyFrame()
     if IsDisabledControlJustPressed(0, 73) then aborted = true end -- X
     if grip == 'swing' and shovel then swingGrip() end
     film()
+    Hole.spare = Stage.lights.crucifix and 12 or 0 -- it is painted too, and all of that together has a limit
     for _, draw in pairs(Stage.lights) do draw() end
 end
 
@@ -482,6 +484,7 @@ function Stage.finish()
     if not before then return end
     local was = before
     before, Stage.playing, Stage.lights, shot, grip = nil, false, {}, nil, nil
+    Hole.spare = 0
     Stage.still(false)
     Stage.grave(nil)
     TriggerEvent('cr_graverobbing:client:show', -1, { kind = 'zombie', x = 0.0, y = 0.0, z = 0.0, heading = 0.0 }, 'leave', false)

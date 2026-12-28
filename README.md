@@ -22,7 +22,7 @@ OneSync must be on, and the server artifact must be 7290 or newer.
 
 Optional:
 
-- ps-dispatch, cd_dispatch or qs-dispatch for police alerts. A built-in alert is used otherwise.
+- A police dispatch script: ps-dispatch, cd_dispatch, qs-dispatch, rcore_dispatch, core_dispatch, tk_dispatch, lb-tablet, or [your own](#police-dispatch). There is a built-in alert too.
 - Renewed-Weathersync, so the server can enforce the night-only rule.
 - npwd, for texts from the dead. They show on screen otherwise.
 
@@ -38,6 +38,7 @@ Optional:
 5. Restart the whole server. ox_inventory only reads new items when it starts.
 6. Give players a way to get the shovel and the pills. Nothing sells them until you do.
 7. In game, stand at the chapel door, facing it, and use `/gravechapel`. This sets where the Vinewood Zombie's sidequest ends. Until then it ends on open ground near the chapel.
+8. Open `/graveadmin`, go to Police and choose your dispatch system. Until you do, officers get the built-in alert.
 
 There is no SQL file to run. The tables `graverobbing_store` and `graverobbing_minds` are created on first start.
 
@@ -57,6 +58,8 @@ There is no SQL file to run. The tables `graverobbing_store` and `graverobbing_m
 To sell an item in an ox_inventory shop, add a line such as `{ name = 'antipsychotics', price = 50 }` to that shop's `inventory` in `ox_inventory/data/shops.lua`.
 
 ### Upgrading from an older version
+
+[CHANGELOG.md](CHANGELOG.md) lists what changed. From 1.17 or older, choose your dispatch system once under Police in `/graveadmin`, because it is no longer detected automatically.
 
 1. Compare `install/items.lua` with your `ox_inventory/data/items.lua` and copy over what is new or different: `silver_crucifix` changed in 1.3.0, `chris_edwards_card` was added in 1.7.0 and `cemetery_brochure` in 1.15.0.
 2. Copy any new icons from `install/images/` to `ox_inventory/web/images/`.
@@ -134,6 +137,24 @@ Members of `group.admin` can use both commands. Changes apply straight away and 
 
 **Custom maps:** stand in the cemetery, add it on the Cemeteries page, then choose *Place and mark graves*. You can mark headstones that already exist or place new ones. *Saved graves only* limits a cemetery to the graves you marked.
 
+### Police dispatch
+
+Choose who tells the police on the Police page of `/graveadmin`, then use *Send a test call* there while you are on duty. If the system you chose is not running or throws an error, officers get the built-in alert and the server console says why.
+
+| Dispatch system | Written against |
+|---|---|
+| ps-dispatch | Its [source code](https://github.com/Project-Sloth/ps-dispatch), 3.0.0 |
+| cd_dispatch | [Codesign's documentation](https://docs.codesign.pro/paid-scripts/dispatch) |
+| qs-dispatch | [Quasar's documentation](https://www.quasar-store.com/docs/dispatch-and-mdt/create-dispatch-call) |
+| rcore_dispatch | [rcore's documentation](https://documentation.rcore.cz/paid-resources/rcore_dispatch/add-alerts) |
+| core_dispatch | [Core's documentation](https://docs.c8re.store/core-dispatch/alerts) |
+| tk_dispatch | [TK's documentation](https://tk-scripts.gitbook.io/docs/tk_dispatch/exports/server) |
+| lb-tablet | [LB's documentation](https://lbscripts.com/docs/tablet/script-integration/server-exports/) |
+
+None of them has been tried on a live server with that script yet, so please report how it goes.
+
+**Any other script:** choose *My own* and fill in `customDispatch` in `config/server.lua`. It gets the place, search radius, texts, code, cemetery and duration of each call, and there is an example next to it. If your dispatch script can only be called from a client, return `'client'` there and fill in `customDispatch` in `config/client.lua`. That one runs on the game of one officer who is on duty.
+
 ### Showcase videos
 
 The Showcase page plays two directed videos in game, with their own robber, cameras, lighting, titles and sound, so all you do is record the screen.
@@ -141,7 +162,7 @@ The Showcase page plays two directed videos in game, with their own robber, came
 | Video | Length | Shows |
 |---|---|---|
 | For server owners | about 5 min | A spoiler warning, then the scares, the secrets and the admin panel |
-| For players | about 1 min 30 s | The cemetery, the digging and that something is down there. No monsters, bodies, loot or secrets |
+| For players | about 1 min 30 s | The cemetery, the digging, a few finds and that something is down there. No monsters, bodies or secrets |
 
 1. Stand close to a headstone with open ground around it, face it, open `/graveadmin` and choose it under Showcase. It is remembered.
 2. Set your server name and closing line there, then choose *Film it*. The panel closes and a countdown tells you when to start recording, for example with OBS or Win + Alt + R.
@@ -174,15 +195,17 @@ The admin panel, headstone inscriptions and item names are in English only. Aler
 - The server runs the whole robbery and picks all loot, police alerts and scares. The client only reports that a step is finished.
 - Every step checks a secret session token, the step order, real elapsed time, distance to the grave, health, handcuffs, vehicle, routing bucket and tools.
 - A search is counted before items are given, so repeated requests cannot pay twice.
-- Graves are matched by position, so shifting the coordinates does not avoid a cooldown.
+- Graves are matched by position. Claiming a robbed one from higher up, from a step away or from behind is refused. The server cannot see headstones that belong to the map, so in an open cemetery a cheater can still claim a grave where there is no headstone. That never saves them more than a short walk: its coffin has to fit between the others, only five graves within 4 m can be robbed per cooldown, and the player's own cooldown and hourly limit apply. *Saved graves only* rules it out completely.
+- The wallet quest only pays when every step really happened, in order and on the spot: the Vinewood Zombie climbed out of that player's grave, they paid him next to it, took the wallet at the bench and knocked at the chapel. Arriving faster than anybody can travel is refused and logged, and nothing is lost: they can carry on at a normal pace.
 - Cooldowns and hourly limits follow the character. They survive a relog, but not a script restart.
+- Players' games only receive the settings they need, not the odds of loot, police, scares or payouts.
 - Every admin request checks the permission again on the server. Values are clamped, and items must exist in ox_inventory.
 - All requests are rate limited. Suspicious ones are written to the console and `lib.logger`. Set `strikesToKick` in `config/server.lua` to kick repeat offenders.
 - No networked entities are created, so strict entity lockdown can stay on.
 - The hole in the ground is painted on top of the grass, because scripts cannot cut the terrain. The soil comes from the pictures in `web/soil`, which can be swapped for others of the same size. While there is snow, the `_snow` versions are used. After a bad scoop the sides cave in: the hole keeps its shape and fills with loose earth, and the next clean scoop clears it. It is drawn in full within 16 m, simply up to 60 m, and not at all beyond that. Only the closest hole is drawn in full, and all of them together stay under a fixed number of triangles, because the game crashes when scripts draw too many. If games still crash near open graves, switch it off under Immersion.
 - Graves, bodies, tools and lanterns are sent only to players within 100 m, and the Vinewood Zombie and the reverend only to players within 60 m. Everybody else is sent nothing about them.
 
-Some things stay on the client and cannot be enforced: a cheater can time every scoop perfectly or ignore the scares. Neither gives extra loot beyond the normal limits.
+Some things stay on the client and cannot be enforced: a cheater can time every scoop perfectly or ignore the scares. Every 60 scoops in a row without a miss are logged through `lib.logger`, so admins can take a look. Neither gives extra loot beyond the normal limits.
 
 ## Things to know
 

@@ -15,7 +15,7 @@ RegisterNUICallback('showcaseReady', function(body, reply)
     reply({})
 end)
 
-local function tell(text, kind) lib.notify({ title = 'Showcase', description = text, type = kind or 'inform', duration = 7000 }) end
+local function tell(text, kind) lib.notify({ title = locale('showcase_title'), description = text, type = kind or 'inform', duration = 7000 }) end
 Showcase.tell = tell
 
 --------------------------------------------------------------------------------

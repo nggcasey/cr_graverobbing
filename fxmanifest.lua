@@ -5,7 +5,7 @@ use_experimental_fxv2_oal 'yes'
 
 name 'cr_graverobbing'
 description 'Immersive grave robbing for Qbox, with things that do not want to be robbed'
-version '1.17.0'
+version '1.18.0'
 
 ox_lib 'locale'
 
@@ -24,6 +24,7 @@ server_scripts {
 }
 
 ui_page 'web/index.html'
+nui_callback_strict_mode 'true'
 
 files {
     'config/client.lua',

@@ -322,7 +322,14 @@ const pages = {
     data.settings.lootRules = rules.values; data.loot = loot.loot; return true;
   }, render: renderLoot },
   difficulty: section('difficulty', () => [el('h3', {}, 'Set a level'), el('div', { class: 'tools' }, LEVELS.map(([label, values]) => el('button', { class: 'quiet', onclick: () => { Object.assign(draft, values); setDirty(true); draw(); } }, label)))]),
-  police: section('police'),
+  police: section('police', () => [el('h3', {}, 'Try it'), el('p', { class: 'lead' }, 'Sends a call from where you stand to every officer on duty, through the saved dispatch system.'),
+    el('div', { class: 'tools' }, el('button', { class: 'quiet', onclick: async () => {
+      const r = await request('testAlert');
+      if (!r.error) toast(r.officers ? `Sent through ${dispatchName(r.via)}. Officers on duty: ${r.officers}.` : `Handed to ${dispatchName(r.via)}, but nobody is on duty as police to see it.`, !r.officers);
+    } }, 'Send a test call'))], () => {
+    const [ok, text] = dispatchCheck();
+    return ok ? [] : [el('ul', { class: 'checks' }, el('li', { class: 'todo' }, el('b', {}, 'To do'), el('span', {}, text)))];
+  }),
   scares: section('scares', () => [el('h3', {}, 'Try one on yourself'), el('p', { class: 'lead' }, 'Closes this panel and plays the scare with the last saved settings. Only you will see it.'),
     el('div', { class: 'tools' }, PREVIEWS.map(([name, label]) => el('button', { class: 'quiet', onclick: () => post('preview', { name }) }, label)))]),
   mind: section('mind', renderMind),
@@ -331,7 +338,17 @@ const pages = {
   showcase: { label: 'Showcase', render: renderShowcase },
 };
 
-function section(id, extra) {
+const dispatchName = (value) => data.schema.find((s) => s.id === 'police').fields.find((f) => f.key === 'dispatch').options.find((o) => o.value === value).label.split(',')[0];
+
+/* Whether the police have a working dispatch system, for the Police page and the guide. */
+function dispatchCheck() {
+  const { choice, problem, found } = data.dispatch;
+  if (!problem) return [true, `Police calls go through: ${dispatchName(choice)}.`];
+  const seen = found.length ? ` Running on this server: ${found.join(', ')}.` : '';
+  return [false, `${problem === 'choose' ? 'Choose a dispatch system on the Police page.' : `${choice} is chosen but not running. Start it, or choose another on the Police page.`}${seen} Until then officers get the built-in alert.`];
+}
+
+function section(id, extra, before) {
   return {
     get label() { return data.schema.find((s) => s.id === id).label; },
     init() { draft = copy(data.settings[id]); },
@@ -339,10 +356,11 @@ function section(id, extra) {
       const result = await request('saveSection', id, draft);
       if (result.error) return false;
       data.settings[id] = result.values;
+      if (id === 'police') await refresh();
       if (result.rejected && result.rejected.length) { toast(`Not saved, check the value: ${result.rejected.join(', ')}`, true); return 'partial'; }
       return true;
     },
-    render() { const s = data.schema.find((x) => x.id === id); return [el('h2', {}, s.label), el('p', { class: 'lead' }, LEAD[id]), ...fields(s, draft), ...(extra ? extra() : [])]; },
+    render() { const s = data.schema.find((x) => x.id === id); return [el('h2', {}, s.label), el('p', { class: 'lead' }, LEAD[id]), ...(before ? before() : []), ...fields(s, draft), ...(extra ? extra() : [])]; },
   };
 }
 
@@ -476,6 +494,7 @@ function renderGuide() {
     [g.enabled, on(g.enabled, 'Grave robbing is switched on.', 'Grave robbing is switched off. Turn it on under General.')],
     [open > 0, on(open, `${open} ${open === 1 ? 'cemetery is' : 'cemeteries are'} open.`, 'No cemetery is open. Add or open one under Cemeteries.')],
     [!items.length, items.length ? `ox_inventory does not know: ${items.join(', ')}. Add them from install/items.lua and restart the server.` : 'ox_inventory knows all the items.'],
+    dispatchCheck(),
     [data.chapel, on(data.chapel, 'The chapel door is set.', 'The chapel door is not set. Stand at it, facing it, and use /gravechapel. Until then the wallet is returned on open ground nearby.')],
     [null, `Players need a way to get ${g.shovelItem ? `the digging tool (${g.shovelItem}) and ` : ''}antipsychotics. This script does not sell anything, so add them to a shop, a pharmacy or the EMS armoury in ox_inventory yourself. Without the pills, only an admin, the reverend or an EMS script can stop hallucinations.`],
   ];
@@ -486,7 +505,7 @@ function renderGuide() {
       '**Open:** press E four times to smash the lid.',
       `**Search:** hold E, up to ${g.maxSearches} ${g.maxSearches === 1 ? 'time' : 'times'}. Every extra search has better loot, more dread and more chance of a witness.`,
       g.bodyEnabled ? '**The body:** G lifts it out, and G again checks underneath. Use ox_target on it to frisk it or take a selfie. Each one either pays or punishes.' : '**The body** cannot be lifted out at the moment. That is under General.',
-      `**Limits:** the same grave can be robbed again after ${g.graveCooldown} minutes. ${g.hourlyLimit ? `Each player gets ${g.hourlyLimit} coffins an hour.` : 'There is no hourly limit.'} Restarting the script clears the grave cooldowns.`,
+      `**Limits:** the same grave can be robbed again after ${g.graveCooldown} minutes. Once five graves within 4 m have been robbed, that patch rests too, except for graves you saved. ${g.hourlyLimit ? `Each player gets ${g.hourlyLimit} coffins an hour.` : 'There is no hourly limit.'} Restarting the script clears the grave cooldowns.`,
     ]],
     ['Secrets players should find out for themselves', [
       '**Zombies** run from a silver crucifix, which turns up in graves. Use it and face them until they fall apart. It can be held up at any time, but it only glows and works on zombies. Everyone else just sees somebody waving a crucifix.',
@@ -514,6 +533,7 @@ function renderGuide() {
       p.minCops ? `At least ${p.minCops} police must be on duty before anyone can dig. There are ${data.police} now.` : 'No police need to be on duty.',
       `**Chances of being noticed:** ${p.startChance}% on starting, ${p.noiseChance}% per bad scoop, ${p.openChance}% on opening and ${p.greedChance}% per extra search, with at most ${p.maxAlerts} ${p.maxAlerts === 1 ? 'alert' : 'alerts'} per grave.`,
       `Officers are told after ${p.delay} seconds, and the location is blurred by ${p.offset} m.`,
+      'Send a test call from the Police page to see whether your dispatch script picks it up. For a script that is not in the list, choose My own: config/server.lua explains what to fill in.',
     ]],
     ['Setting the mood', [
       '**Too hard or too easy?** Pick a level under Difficulty.',

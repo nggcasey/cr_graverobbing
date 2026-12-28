@@ -7,7 +7,7 @@ local wearCrucifix = require 'server.crucifix'
 local Show = require 'server.show'
 local Language = require 'server.language'
 require 'server.admin'
-
+local Police = require 'server.police'
 
 ---Registers a gameplay callback behind a rate limit.
 local function register(name, window, max, handler)
@@ -70,6 +70,7 @@ end)
 CreateThread(function()
     Store.load()
     Store.broadcast()
+    Police.advise()
 
     while true do
         Wait(5000)

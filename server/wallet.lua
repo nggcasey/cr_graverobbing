@@ -1,6 +1,7 @@
 -- Chris's wallet. Paying the Vinewood Zombie tells a player where it lies; it holds nothing but who he was,
 -- and the reverend at the chapel thanks whoever brings it back.
--- Progress is kept in the character's metadata, so it survives restarts.
+-- Progress is kept in the character's metadata, so it survives restarts. Every step needs the one before it, the player on
+-- the spot, and at least as long as the way there takes, so nobody can jump to the reward.
 local config = require 'config.server'
 local Store = require 'server.store'
 local Security = require 'server.security'
@@ -10,13 +11,36 @@ local Language = require 'server.language'
 
 local Wallet = {}
 
-local offers = {} ---@type table<string, number> citizenid -> until when the Vinewood Zombie can be paid
+local offers = {} ---@type table<string, table> citizenid -> the Vinewood Zombie who can be paid: { from, till, x, y, z }
+local OFFER, LISTENS, EARSHOT = 300, 4, 40.0 -- seconds he can be paid, seconds he needs to climb out, metres
 
 local STAGE = 'graveWallet'
 local TOLD, CARRYING = 1, 2
 local CARD = 'chris_edwards_card'
 
-local function setStage(src, stage) exports.qbx_core:SetMetadata(src, STAGE, stage) end
+---Remembers the step together with when and where it was reached.
+local function setStage(src, stage)
+    local here = GetEntityCoords(GetPlayerPed(src))
+    exports.qbx_core:SetMetadata(src, STAGE, stage ~= 0 and { stage = stage, at = os.time(), x = here.x, y = here.y } or 0)
+end
+
+---@return table? { stage, at?, x?, y? } the time and place are missing when an older version saved it
+local function progressOf(player)
+    local saved = player and player.PlayerData.metadata[STAGE]
+    if type(saved) == 'number' then return { stage = saved } end
+    return type(saved) == 'table' and saved or nil
+end
+
+---The fastest anybody gets somewhere: slowly up to speed, then as fast as a helicopter.
+local function fastest(distance) return 10 + math.min(distance, 300.0) / 15 + math.max(0.0, distance - 300.0) / 60 end
+
+local function tooSoon(progress, x, y)
+    if not (progress.at and progress.x and progress.y) then return false end
+    local passed = os.time() - progress.at
+    if passed < 0 then return false end -- the clock of the server was changed
+    local dx, dy = progress.x - x, progress.y - y
+    return passed < fastest(math.sqrt(dx * dx + dy * dy))
+end
 
 local function characterOf(src)
     local player = exports.qbx_core:GetPlayer(src)
@@ -24,17 +48,22 @@ local function characterOf(src)
 end
 
 ---He climbed out of this player's grave, so they may pay him.
-function Wallet.offer(cid) offers[cid] = os.time() + 300 end
+---@param place vector3
+function Wallet.offer(cid, place)
+    local now = os.time()
+    offers[cid] = { from = now + LISTENS, till = now + OFFER, x = place.x, y = place.y, z = place.z }
+end
 
 function Wallet.offered(src)
     local _, cid = characterOf(src)
-    return cid ~= nil and (offers[cid] or 0) >= os.time()
+    return cid ~= nil and offers[cid] ~= nil and offers[cid].till >= os.time()
 end
 
 ---Where to go next, for players who are part of it.
 function Wallet.tip(src)
     local player = characterOf(src)
-    local stage = player and player.PlayerData.metadata[STAGE]
+    local progress = progressOf(player)
+    local stage = progress and progress.stage
     if stage == TOLD then
         local spot = config.wallet
         return { stage = TOLD, x = spot.coords.x, y = spot.coords.y, z = spot.coords.z, heading = spot.heading }
@@ -44,21 +73,31 @@ function Wallet.tip(src)
     end
 end
 
----Only counts when he really turned up; admins can also use the panel preview.
+---@return string? reason why this player cannot do anything right now
+local function unable(src, player)
+    local meta, ped = player.PlayerData.metadata, GetPlayerPed(src)
+    if meta.isdead or meta.inlaststand or meta.ishandcuffed or GetPlayerRoutingBucket(src) ~= 0 then return 'cannot_now' end
+    if not ped or ped == 0 or GetEntityHealth(ped) <= 0 or GetVehiclePedIsIn(ped, false) ~= 0 then return 'cannot_now' end
+end
+
+---Only counts when he really turned up, next to where he did. That goes for admins too: the preview sends him for real.
 function Wallet.pay(src)
     local player, cid = characterOf(src)
     if not player or not Store.ready then return { error = 'not_loaded' } end
     local offer = offers[cid]
-    if (offer or 0) < os.time() and not IsPlayerAceAllowed(src, 'command.' .. config.adminCommand) then
-        return { error = 'bad_request' }
-    end
+    local now = os.time()
+    if not offer or now < offer.from or now > offer.till then return { error = 'bad_request' } end
+    local reason = unable(src, player)
+    if reason then return { error = reason } end
+    if #(GetEntityCoords(GetPlayerPed(src)) - vec3(offer.x, offer.y, offer.z)) > EARSHOT then return { error = 'cannot_now' } end
 
     offers[cid] = nil -- before the money, so one visit cannot be paid twice
     if not exports.qbx_core:RemoveMoney(src, 'cash', 20, 'vinewood-zombie-therapy') then
         offers[cid] = offer
         return { error = 'broke' }
     end
-    if player.PlayerData.metadata[STAGE] ~= CARRYING then setStage(src, TOLD) end -- never lose one they already hold
+    local progress = progressOf(player)
+    if not progress or progress.stage ~= CARRYING then setStage(src, TOLD) end -- never lose one they already hold
     return { tip = Wallet.tip(src) }
 end
 
@@ -66,14 +105,19 @@ end
 ---@return table? player, string? reason
 local function at(src, stage, x, y, z)
     local player = characterOf(src)
-    if not player or player.PlayerData.metadata[STAGE] ~= stage then return nil, 'bad_request' end
-    local meta = player.PlayerData.metadata
-    if meta.isdead or meta.inlaststand or meta.ishandcuffed or GetPlayerRoutingBucket(src) ~= 0 then return nil, 'cannot_now' end
+    local progress = progressOf(player)
+    if not progress or progress.stage ~= stage then return nil, 'bad_request' end
+    local reason = unable(src, player)
+    if reason then return nil, reason end
     if #(GetEntityCoords(GetPlayerPed(src)) - vec3(x, y, z)) > config.interactDistance then
         Security.strike(src, 'used the wallet from too far away')
         return nil, 'too_far'
     end
-    return player
+    if tooSoon(progress, x, y) then -- nothing is lost: they can come back at a human pace
+        Security.strike(src, ('reached step %d of the wallet faster than anybody can travel'):format(stage))
+        return nil, 'too_fast'
+    end
+    return player, nil, progress
 end
 
 function Wallet.take(src)
@@ -116,14 +160,14 @@ end
 ---The reverend's thanks: cash and a card. The blessing follows when he is gone.
 function Wallet.give(src)
     local door = Store.chapel or config.chapel
-    local player, reason = at(src, CARRYING, door.x, door.y, door.z)
+    local player, reason, progress = at(src, CARRYING, door.x, door.y, door.z)
     if not player then return { error = reason } end
 
     setStage(src, 0) -- before the money, so it cannot be handed in twice
     local s = Store.settings.general
     local amount = math.random(math.min(s.walletMin, s.walletMax), math.max(s.walletMin, s.walletMax))
     if not exports.qbx_core:AddMoney(src, 'cash', amount, 'grave-wallet') then
-        setStage(src, CARRYING)
+        exports.qbx_core:SetMetadata(src, STAGE, progress)
         return { error = 'cannot_now' }
     end
 
@@ -141,7 +185,7 @@ function Wallet.give(src)
 end
 
 ---Admins set the chapel door by standing at it, facing it.
-lib.addCommand('gravechapel', { help = 'Stand at the chapel door, facing it, to set where the wallet is returned', restricted = config.adminGroup }, function(src)
+lib.addCommand('gravechapel', { help = locale('command_gravechapel'), restricted = config.adminGroup }, function(src)
     if src == 0 then return lib.print.info('Run this command in game.') end
     local ped = GetPlayerPed(src)
     local here = GetEntityCoords(ped)

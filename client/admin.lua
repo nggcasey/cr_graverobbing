@@ -38,7 +38,7 @@ end)
 -- The page can only reach these server requests, and the server checks the ACE on every one of them.
 local ALLOWED = {
     refresh = true, saveSection = true, saveLoot = true, addCemetery = true, editCemetery = true,
-    deleteCemetery = true, resetCooldowns = true, mind = true, brochure = true,
+    deleteCemetery = true, resetCooldowns = true, mind = true, brochure = true, testAlert = true,
 }
 
 RegisterNUICallback('request', function(body, reply)
@@ -60,18 +60,27 @@ RegisterNUICallback('previewBrochure', function(_, reply)
     end)
 end)
 
----Plays a scare on the admin only. The one exception is the Vinewood Zombie, whom everyone nearby can see.
-RegisterNUICallback('preview', function(body, reply)
-    reply({})
+---Plays a scare on the admin only. The one exception is the Vinewood Zombie, whom everyone nearby can see, and whom the
+---server has to send before he can be paid.
+local function preview(name)
     if State.session or State.threat or State.busy or State.talking then return end
-    closePanel()
-    Wait(700)
-    local name = body.name
+    if name == 'actor' then
+        local result = call('meet')
+        if result.error then return exports.qbx_core:Notify(locale(result.error), 'error') end
+    end
     if name == 'passenger' then return Scares.hauntedPassenger() end
     if name == 'haunt' then return Scares.haunt(State.config.scares.hauntMinutes) end
     State.busy = Scares.isMajor(name)
     Scares.play(name, { amount = State.config.scares.zombieMax })
     State.busy = false
+end
+
+RegisterNUICallback('preview', function(body, reply)
+    reply({})
+    if State.session or State.threat or State.busy or State.talking then return end
+    closePanel()
+    Wait(700)
+    preview(body.name)
 end)
 
 -- Films the showcase videos. Loaded the first time an admin opens that page, because nobody else needs it.

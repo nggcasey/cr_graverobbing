@@ -971,5 +971,9 @@ RegisterNetEvent('cr_graverobbing:client:policeAlert', function(data)
 end)
 
 RegisterNetEvent('cr_graverobbing:client:psDispatch', function(data)
-    exports['ps-dispatch']:CustomAlert(data)
+    if GetResourceState('ps-dispatch') == 'started' then exports['ps-dispatch']:CustomAlert(data) end
+end)
+
+RegisterNetEvent('cr_graverobbing:client:customDispatch', function(data)
+    if assets.customDispatch then assets.customDispatch(data) end
 end)

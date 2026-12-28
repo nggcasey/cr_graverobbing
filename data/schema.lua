@@ -53,10 +53,12 @@ return {
             { key = 'delay', type = 'int', min = 0, max = 300, default = 12, unit = 's', label = 'Delay before police are told' },
             { key = 'offset', type = 'int', min = 0, max = 200, default = 45, unit = 'm', label = 'Location blur', help = 'Officers get a search area instead of the exact grave.' },
             { key = 'blipSeconds', type = 'int', min = 10, max = 600, default = 90, unit = 's', label = 'Blip duration' },
-            { key = 'dispatch', type = 'select', default = 'auto', label = 'Dispatch system', options = {
-                { value = 'auto', label = 'Detect automatically' }, { value = 'builtin', label = 'Built in' },
+            { key = 'dispatch', type = 'select', default = 'choose', label = 'Dispatch system', help = 'Who tells the police. Until you choose, or when the one you chose is not running, officers get the built-in alert.', options = {
+                { value = 'choose', label = 'Not chosen yet' }, { value = 'builtin', label = 'Built in, no other script needed' },
                 { value = 'ps-dispatch', label = 'ps-dispatch' }, { value = 'cd_dispatch', label = 'cd_dispatch' },
-                { value = 'qs-dispatch', label = 'qs-dispatch' }, { value = 'custom', label = 'customDispatch in config/server.lua' },
+                { value = 'qs-dispatch', label = 'qs-dispatch' }, { value = 'rcore_dispatch', label = 'rcore_dispatch' },
+                { value = 'core_dispatch', label = 'core_dispatch' }, { value = 'tk_dispatch', label = 'tk_dispatch' },
+                { value = 'lb-tablet', label = 'lb-tablet' }, { value = 'custom', label = 'My own, customDispatch in config/server.lua' },
             } },
         },
     },

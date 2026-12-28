@@ -3,6 +3,12 @@
     DLC assets are used when available and base-game assets otherwise.
 ]]
 return {
+    -- Only for dispatch scripts that must be called from a client: customDispatch in config/server.lua explains when this
+    -- runs and what `data` holds. Officers cannot be asked for the grave, so use data.coords and not the player's position.
+    --
+    --   exports['my_dispatch']:CreateCall({ code = data.code, title = data.title, message = data.message, coords = data.coords })
+    customDispatch = function(data) end,
+
     -- Headstone props that count as a grave when looked at.
     -- Most of these are rows of stones: each stone in the row is its own grave.
     gravestones = {
