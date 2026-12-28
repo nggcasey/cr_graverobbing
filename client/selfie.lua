@@ -33,49 +33,98 @@ local function pose(ped)
     hold(50)
 end
 
----Lies down next to the body, heads side by side, whichever way it ended up. The screen is dark meanwhile.
+-- Tried in this order, until one of them really has the player flat on their back.
+local LYING = {
+    male = { { 'amb@world_human_sunbathe@male@back@base', 'base' }, { 'dead', 'dead_a' } },
+    female = { { 'amb@world_human_sunbathe@female@back@base', 'base' }, { 'dead', 'dead_a' } },
+}
+
+local function playing(ped, clip)
+    local on = IsEntityPlayingAnim(ped, clip[1], clip[2], 3)
+    return on and on ~= 0
+end
+
+local function play(ped, clip) return FX.anim(ped, clip[1], clip[2], 1, -1, 1000.0) end
+
+---Which way they lie, if they are flat on their back on the ground, and otherwise nil.
+local function onBack(ped)
+    local along, head = lies(ped), bone(ped, HEAD)
+    if not along or head.z - FX.land(head.x, head.y, head.z + 1.0) > 0.5 then return end
+    local left, right = bone(ped, 45509), bone(ped, 40269) -- upper arms: the right one is on this side when the face is up
+    if (right.x - left.x) * -along.y + (right.y - left.y) * along.x <= 0.0 then return end
+    return along
+end
+
+---Moves without ending the clip. By default the game takes a ped's tasks away when it is moved.
+local function shift(ped, x, y, z)
+    local now = GetEntityCoords(ped)
+    SetEntityCoordsNoOffset(ped, now.x + x, now.y + y, now.z + z, true, true, false)
+end
+
+---Turns and moves the player so both heads are side by side and both pairs of feet point the same way.
+---Measured from the bones, because every clip and every corpse lies its own way.
+local function lineUp(ped, body, along, mine, from)
+    local heading = (GetEntityHeading(ped) + GetHeadingFromVector_2d(along.x, along.y) - GetHeadingFromVector_2d(mine.x, mine.y)) % 360.0
+    SetEntityHeading(ped, heading)
+    SetPedDesiredHeading(ped, heading)
+    pose(ped)
+
+    local theirs, head = bone(body, HEAD), bone(ped, HEAD)
+    local side = vec3(-along.y, along.x, 0.0)
+    if (from.x - theirs.x) * side.x + (from.y - theirs.y) * side.y < 0.0 then side = -side end
+    shift(ped, theirs.x + side.x * BESIDE - head.x, theirs.y + side.y * BESIDE - head.y, 0.0)
+    pose(ped)
+
+    -- on top of the grass, also where the ground slopes
+    local lift
+    for _, id in ipairs({ HEAD, PELVIS, 63931, 36864 }) do
+        local at = bone(ped, id)
+        local short = FX.land(at.x, at.y, at.z + 1.0) + 0.09 - at.z
+        if math.abs(short) < 0.6 then lift = math.max(lift or short, short) end -- more than that is the top of a headstone
+    end
+    shift(ped, 0.0, 0.0, lift or 0.0)
+    pose(ped)
+end
+
+---Whether the player lies the way the body does, right next to it.
+local function linedUp(ped, body, along)
+    local mine = onBack(ped)
+    if not mine or mine.x * along.x + mine.y * along.y < 0.95 then return false end
+    local a, b = bone(ped, HEAD), bone(body, HEAD)
+    return math.abs(math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) - BESIDE) < 0.2
+end
+
+---Lies down next to the body, on their back, head next to head. The screen is dark meanwhile.
 ---@param from vector3 the side the player comes from, so they do not end up inside the coffin or on the body
 ---@return vector3? along from the hips to the head, or nil when they could not lie down
+---@return table? clip
 local function lieDown(ped, body, from)
     local along = lies(body)
     if not along then return end
     DoScreenFadeOut(250)
     hold(300)
-
-    local dict = IsPedMale(ped) and 'amb@world_human_sunbathe@male@back@base' or 'amb@world_human_sunbathe@female@back@base'
     FreezeEntityPosition(ped, true)
-    FX.anim(ped, dict, 'base', 1, -1, 1000.0)
-    local mine
-    for _ = 1, 20 do -- the clip can take a moment to start
-        pose(ped)
-        mine = lies(ped)
-        if mine then break end
-    end
-    if not mine then return end
 
-    -- measured, because every clip and every corpse lies its own way
-    local heading = (GetEntityHeading(ped) + GetHeadingFromVector_2d(along.x, along.y) - GetHeadingFromVector_2d(mine.x, mine.y)) % 360.0
-    SetEntityHeading(ped, heading)
-    SetPedDesiredHeading(ped, heading)
-    pose(ped)
-    local theirs = bone(body, HEAD)
-    local side = vec3(-along.y, along.x, 0.0)
-    if (from.x - theirs.x) * side.x + (from.y - theirs.y) * side.y < 0.0 then side = -side end
-    local head, now = bone(ped, HEAD), GetEntityCoords(ped)
-    SetEntityCoordsNoOffset(ped, now.x + theirs.x + side.x * BESIDE - head.x, now.y + theirs.y + side.y * BESIDE - head.y, now.z, false, false, false)
-    pose(ped)
-
-    -- on top of the grass, also where the ground slopes
-    local lift = 0.0
-    for _, id in ipairs({ HEAD, PELVIS, 63931, 36864 }) do
-        local at = bone(ped, id)
-        local short = FX.land(at.x, at.y, now.z) + 0.09 - at.z
-        if short < 0.5 then lift = math.max(lift, short) end -- more than that is the top of a headstone
+    for _, clip in ipairs(IsPedMale(ped) and LYING.male or LYING.female) do
+        ClearPedTasksImmediately(ped)
+        SetEntityCoordsNoOffset(ped, from.x, from.y, from.z, false, false, false)
+        play(ped, clip)
+        for _ = 1, 20 do -- the clip can take a moment to start
+            pose(ped)
+            if onBack(ped) then break end
+        end
+        for _ = 1, 3 do
+            local mine = onBack(ped)
+            if not mine then break end
+            lineUp(ped, body, along, mine, from)
+            if not playing(ped, clip) then
+                play(ped, clip)
+                hold(150)
+            end
+            hold(150)
+            if linedUp(ped, body, along) then return along, clip end
+        end
     end
-    now = GetEntityCoords(ped)
-    SetEntityCoordsNoOffset(ped, now.x, now.y, now.z + lift, false, false, false)
-    pose(ped)
-    return along
 end
 
 ---What the phone sees. Nil when something is in the way, and then the normal view stays.
@@ -109,7 +158,8 @@ end
 function Selfie.strike(choice, body)
     local ped = cache.ped
     local here = GetEntityCoords(ped)
-    local down, cam, phone
+    local down, cam, phone, clip
+    local over = false
 
     local function stand()
         FreezeEntityPosition(ped, false)
@@ -127,6 +177,7 @@ function Selfie.strike(choice, body)
     end
 
     local function undo()
+        over = true
         if cam then
             RenderScriptCams(false, false, 0, true, false)
             DestroyCam(cam, false)
@@ -140,10 +191,17 @@ function Selfie.strike(choice, body)
 
     local ok, err = pcall(function()
         if choice.stance == 'lie' then
-            down = lieDown(ped, body, here)
+            down, clip = lieDown(ped, body, here)
             if not down then
                 lib.print.warn('could not lie down next to the body, so this selfie is taken standing up')
                 stand()
+            else
+                CreateThread(function() -- whatever else ends the clip, they stay down until the picture is taken
+                    while not over do
+                        if not playing(ped, clip) and not IsPedDeadOrDying(ped, true) then play(ped, clip) end
+                        Wait(100)
+                    end
+                end)
             end
         elseif choice.stance == 'kneel' then
             FX.anim(ped, 'amb@medic@standing@kneel@base', 'base', 1)
