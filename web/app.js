@@ -160,8 +160,12 @@ function flash({ kind, strength }) {
   el.animate([{ opacity: Math.min(1, strength) }, { opacity: 0 }], { duration: ms, easing: 'ease-in' });
 }
 
+let glowing;
 function glow({ ms }) {
-  $('glow').animate([{ opacity: 0 }, { opacity: 1, offset: 0.18 }, { opacity: 0.8, offset: 0.5 }, { opacity: 1, offset: 0.78 }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' });
+  const from = getComputedStyle($('glow')).opacity;
+  glowing?.cancel();
+  if (!ms) { glowing = $('glow').animate([{ opacity: from }, { opacity: 0 }], { duration: 900 }); return; }
+  glowing = $('glow').animate([{ opacity: 0 }, { opacity: 1, offset: 0.18 }, { opacity: 0.8, offset: 0.5 }, { opacity: 1, offset: 0.78 }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' });
 }
 
 /* ---------------------------------------------------------------- panel */

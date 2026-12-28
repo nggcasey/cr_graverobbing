@@ -94,6 +94,7 @@
   "actor_help": "~INPUT_PICKUP~ Darle $20~n~~INPUT_DETONATE~ Negarte",
   "actor_help_broke": "~INPUT_PICKUP~ Disculparte por no tener $20~n~~INPUT_DETONATE~ Negarte",
   "tip_vision": "~c~Sus labios se detienen, pero aún lo oyes. La colina sobre las tumbas. Un banco con un nombre. Algo debajo.",
+  "vision_leave": "~INPUT_VEH_DUCK~ Volver",
   "tip_blip": "Este pensamiento no es tuyo",
   "wallet_take": "Coger la cartera",
   "wallet_read": "Mirar en la cartera",

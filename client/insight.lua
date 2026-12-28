@@ -271,16 +271,29 @@ function Insight.relabel()
     if current and not State.talking and not State.busy then Insight.set(current) end
 end
 
----Shows the bench through somebody else's eyes for a few seconds. The hill is too far away to be loaded,
----so the game is told to look there, and the player is held still meanwhile.
-local function vision(tip)
-    if cache.vehicle or #(GetEntityCoords(cache.ped) - vec3(tip.x, tip.y, tip.z)) > 600.0 then return end
+local KEY_LEAVE = 73 -- INPUT_VEH_DUCK, the key that walks away from everything else here
+local VISION, READING = 15000, 6000 -- ms on the hill, and for the text to stay up afterwards
 
-    local ped, cam = cache.ped, nil
-    local function stop() return State.threat or dead() end
+---Shows the bench through somebody else's eyes. The hill is too far away to be loaded, so the game is told to look
+---there while the screen is dark, and the player is held still meanwhile. They can come back early.
+---@param shown fun() called once the hill is in view
+---@return boolean seen false when there was no vision, or something went wrong before it began
+local function vision(tip, shown)
+    if cache.vehicle or #(GetEntityCoords(cache.ped) - vec3(tip.x, tip.y, tip.z)) > 600.0 then return false end
+
+    local ped, cam, seen = cache.ped, nil, false
+    local health = GetEntityHealth(ped)
+    local function stop() return State.threat or dead() or GetEntityHealth(ped) < health end -- somebody is hurting them
     away = true
     FreezeEntityPosition(ped, true)
+    local function dark(ms)
+        DoScreenFadeOut(ms)
+        local limit = GetGameTimer() + ms + 200
+        while GetGameTimer() < limit and not IsScreenFadedOut() and not stop() do Wait(0) end
+    end
+
     local ok, err = pcall(function()
+        dark(900)
         SetFocusPosAndVel(tip.x, tip.y, tip.z, 0.0, 0.0, 0.0)
         NewLoadSceneStartSphere(tip.x, tip.y, tip.z, 40.0, 0)
         local limit = GetGameTimer() + 2500
@@ -289,30 +302,42 @@ local function vision(tip)
             if loaded and loaded ~= 0 then break end
             Wait(0)
         end
+        if stop() then return end
 
         local eye = vec3(tip.x, tip.y, tip.z) + axes(tip) * 3.6
         cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', eye.x, eye.y, eye.z + 1.3, 0.0, 0.0, 0.0, 55.0, false, 2)
         PointCamAtCoord(cam, tip.x, tip.y, tip.z + 0.4)
         SetCamActive(cam, true)
         RenderScriptCams(true, false, 0, true, false)
-        ShakeCam(cam, 'HAND_SHAKE', 0.5)
+        ShakeCam(cam, 'HAND_SHAKE', 0.4)
+        DoScreenFadeIn(1500)
+        seen = true
+        shown()
 
-        local start, length = GetGameTimer(), 5500
-        while GetGameTimer() - start < length and not stop() do
+        local start = GetGameTimer()
+        while GetGameTimer() - start < VISION and not stop() do
             DisableAllControlActions(0)
-            SetCamFov(cam, 55.0 - 20.0 * (GetGameTimer() - start) / length)
-            DrawLightWithRange(tip.x, tip.y, tip.z + 2.2, 255, 214, 140, 7.0, 5.0 * math.sin((GetGameTimer() - start) / length * math.pi))
+            local at = (GetGameTimer() - start) / VISION
+            SetCamFov(cam, 55.0 - 20.0 * at * at * (3.0 - 2.0 * at)) -- drifts in, slowly at both ends
+            DrawLightWithRange(tip.x, tip.y, tip.z + 2.2, 255, 214, 140, 7.0, 5.0 * math.sin(at * math.pi))
+            if at > 0.07 then -- not with a key they were still pressing
+                FX.help(locale('vision_leave'))
+                if IsDisabledControlJustPressed(0, KEY_LEAVE) then break end
+            end
             Wait(0)
         end
+        if not stop() then dark(700) end
     end)
     RenderScriptCams(false, false, 0, true, false)
     if cam then DestroyCam(cam, false) end
     NewLoadSceneStop()
     ClearFocus()
-    Wait(300)
+    Wait(stop() and 0 or 300)
+    DoScreenFadeIn(stop() and 0 or 900)
     FreezeEntityPosition(ped, false)
     away = false
     if not ok then lib.print.error(('the vision failed: %s'):format(err)) end
+    return seen
 end
 
 ---The moment the thought arrives.
@@ -321,10 +346,21 @@ function Insight.reveal(tip)
     Insight.set(tip)
     if State.threat or dead() then return end -- the marker is enough while running for your life
     if tip.stage == 2 then return FX.subtitle(locale('wallet_hint'), 9000) end -- already carrying it
-    FX.sound('heaven', { volume = 0.9 }) -- something good is up there
-    FX.glow(9000)
-    FX.subtitle(locale('tip_vision'), 9000)
-    vision(tip)
+
+    local text = locale('tip_vision')
+    local song = FX.sound('heaven', { volume = 0.9 }) -- something good is up there
+    local function shown()
+        FX.glow(VISION)
+        FX.subtitle(text, VISION + READING)
+    end
+    if vision(tip, shown) then
+        FX.glow(0)
+        FX.stopSound(song, 1500)
+        if not State.threat and not dead() then FX.subtitle(text, READING) end
+    else
+        FX.glow(9000)
+        FX.subtitle(text, 12000)
+    end
 end
 
 RegisterNetEvent('cr_graverobbing:client:tip', Insight.set)
@@ -332,6 +368,7 @@ RegisterNetEvent('cr_graverobbing:client:tip', Insight.set)
 AddEventHandler('onResourceStop', function(resource)
     if resource ~= cache.resource or not away then return end
     ClearFocus()
+    DoScreenFadeIn(0)
     FreezeEntityPosition(cache.ped, false)
 end)
 

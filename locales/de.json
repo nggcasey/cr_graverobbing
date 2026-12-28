@@ -94,6 +94,7 @@
   "actor_help": "~INPUT_PICKUP~ Ihm $20 geben~n~~INPUT_DETONATE~ Ablehnen",
   "actor_help_broke": "~INPUT_PICKUP~ Dich entschuldigen, du hast keine $20~n~~INPUT_DETONATE~ Ablehnen",
   "tip_vision": "~c~Seine Lippen stehen still, aber du hörst ihn noch. Der Hügel über den Gräbern. Eine Bank mit einem Namen darauf. Etwas darunter.",
+  "vision_leave": "~INPUT_VEH_DUCK~ Zurückkehren",
   "tip_blip": "Nicht dein Gedanke",
   "wallet_take": "Geldbörse nehmen",
   "wallet_read": "In die Geldbörse schauen",

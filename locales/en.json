@@ -94,6 +94,7 @@
   "actor_help": "~INPUT_PICKUP~ Give him $20~n~~INPUT_DETONATE~ Refuse",
   "actor_help_broke": "~INPUT_PICKUP~ Apologise, you don't have $20~n~~INPUT_DETONATE~ Refuse",
   "tip_vision": "~c~His lips stop, but you can still hear him. The hill above the graves. A bench with a name on it. Something underneath.",
+  "vision_leave": "~INPUT_VEH_DUCK~ Come back",
   "tip_blip": "Not your thought",
   "wallet_take": "Take the wallet",
   "wallet_read": "Look in the wallet",

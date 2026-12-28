@@ -94,6 +94,7 @@
   "actor_help": "~INPUT_PICKUP~ Dagli $20~n~~INPUT_DETONATE~ Rifiuta",
   "actor_help_broke": "~INPUT_PICKUP~ Scusati, non hai $20~n~~INPUT_DETONATE~ Rifiuta",
   "tip_vision": "~c~Le sue labbra si fermano, ma lo senti ancora. La collina sopra le tombe. Una panchina con un nome. Qualcosa lì sotto.",
+  "vision_leave": "~INPUT_VEH_DUCK~ Torna indietro",
   "tip_blip": "Un pensiero non tuo",
   "wallet_take": "Prendi il portafoglio",
   "wallet_read": "Guarda nel portafoglio",

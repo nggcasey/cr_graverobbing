@@ -840,11 +840,13 @@ local function answer(actor, hit)
     return 'ignore', broke
 end
 
+local EARSHOT = 20.0
+
 ---@return fun(): boolean true once there is nobody left to talk to
 local function lostAudience(actor, hit)
     return function()
         return hit() or State.threat or dead() or not DoesEntityExist(actor)
-            or #(GetEntityCoords(cache.ped) - GetEntityCoords(actor)) > 12.0
+            or #(GetEntityCoords(cache.ped) - GetEntityCoords(actor)) > EARSHOT
     end
 end
 
@@ -902,6 +904,8 @@ local function therapy(actor, hit)
     end)
     speak(actor, session.lines, lost)
     over = true
+    local stop = GetGameTimer() + 1500 -- let the last words sink in, also for whoever is listening in
+    while GetGameTimer() < stop and not lost() do Wait(0) end
     Show.tell('quiet')
     FX.quiet(actor)
 end

@@ -239,9 +239,15 @@ local function listen(ped, talking, stop, during)
         if GetGameTimer() > limit or not DoesEntityExist(ped) then return false end
         Wait(0)
     end
-    limit = GetGameTimer() + 15000
-    while DoesEntityExist(ped) and talking() and GetGameTimer() < limit do
+    -- Speech can drop out for a moment: the end of the line before it is still fading, or the recording is loading.
+    -- It is only over after some silence, and a line that seems to end at once has probably not begun.
+    local began, heard = GetGameTimer(), GetGameTimer()
+    limit = began + 30000
+    while DoesEntityExist(ped) and GetGameTimer() < limit do
         if stop and stop() then break end
+        local now = GetGameTimer()
+        if talking() then heard = now
+        elseif now - heard > (heard - began < 600 and 900 or 250) then break end
         if during then during() end
         Wait(0)
     end
@@ -393,7 +399,7 @@ function FX.warp(ms)
     end)
 end
 
----Warm light around the edges of the screen, for the one pleasant thing out here.
+---Warm light around the edges of the screen, for the one pleasant thing out here. 0 ends it early.
 function FX.glow(ms) SendNUIMessage({ action = 'glow', ms = ms }) end
 
 function FX.lightning()

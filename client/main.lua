@@ -58,6 +58,22 @@ local function interrupted()
     return not State.session or State.threat or incapacitated() or IsPedRagdoll(cache.ped) or not not cache.vehicle
 end
 
+-- Everything that loops, or holds its last frame, while the player works. Flag 48 clips sit in a second slot,
+-- so starting another animation does not end them.
+local WORK = {
+    { 'random@burial', 'a_burial' }, { 'melee@large_wpn@streamed_core', 'ground_attack_on_spot' },
+    { 'anim@gangops@facility@servers@bodysearch@', 'player_search' }, { 'amb@medic@standing@kneel@base', 'base' },
+    { 'mini@repair', 'fixing_a_player' },
+}
+
+---Puts the player's hands down, without cutting off a clip that ends by itself, such as standing up.
+local function stopWork()
+    for i = 1, #WORK do
+        local playing = IsEntityPlayingAnim(cache.ped, WORK[i][1], WORK[i][2], 3)
+        if playing and playing ~= 0 then StopAnimTask(cache.ped, WORK[i][1], WORK[i][2], 2.0) end
+    end
+end
+
 local function busy(on)
     State.busy = on
     LocalPlayer.state:set('invBusy', on, false)
@@ -117,6 +133,7 @@ local function endSession(reason)
         exports.ox_target:removeZone(session.bodyZone, true)
         session.bodyZone = nil
     end
+    stopWork()
     if reason then notify(reason) end
     if session and DoesEntityExist(cache.ped) and not incapacitated() then ClearPedTasks(cache.ped) end
 end
@@ -264,7 +281,6 @@ local function dig()
         ::continue::
     end
 
-    RemoveAnimDict('random@burial')
     if State.session and session.stage == 'open' and not interrupted() then
         TaskPlayAnim(ped, 'random@burial', 'a_burial_stop', 4.0, -4.0, 900, 0, 0.0, false, false, false)
         FX.sound('knock', { volume = 0.35, rate = 0.8 })
@@ -274,6 +290,7 @@ local function dig()
         StopAnimTask(ped, 'random@burial', 'a_burial', 2.0)
         setTool(false)
     end
+    RemoveAnimDict('random@burial')
 end
 
 --------------------------------------------------------------------------------
@@ -480,6 +497,7 @@ local function search()
         return fail(reply)
     end
 
+    stopWork()
     FX.anim(ped, 'amb@medic@standing@kneel@exit', 'exit', 0, 1800)
     session.left, session.dread = reply.left, reply.dread
     FX.dread(reply.dread)
@@ -604,6 +622,7 @@ local function rummage(name, flag)
     local reply = ask(name, session)
     if not reply then return end
     session[flag] = true
+    stopWork()
     FX.anim(ped, 'amb@medic@standing@kneel@exit', 'exit', 0, 1800)
     settle(name, reply, session)
 end
@@ -632,6 +651,7 @@ local function friskBody()
     local reply = ask('frisk', session)
     if not reply then return end
     session.frisked = true
+    stopWork()
     FX.anim(ped, 'amb@medic@standing@kneel@exit', 'exit', 0, 1800)
 
     local body, at, model = Scene.body(session.scene)
@@ -693,6 +713,7 @@ local function runAction(action)
         RenderScriptCams(false, false, 0, true, false)
         ClearPedTasks(cache.ped)
     end
+    stopWork()
     if State.session then busy(false) end
 end
 
@@ -748,6 +769,7 @@ local function watch(session)
     while State.session == session do
         local sleep = 300
         watchBody(session)
+        if not State.busy then stopWork() end
         if not State.busy and not State.threat and not State.talking then
             if incapacitated() then
                 endSession()
