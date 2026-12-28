@@ -4,6 +4,7 @@
     clowns with healthy hands, so the head is one of the game's own masks, and gloves and sleeves hide the rest.
 ]]
 local assets = require 'config.client'
+local State = require 'client.state'
 local FX = require 'client.fx'
 
 local Corpse = {}
@@ -60,16 +61,25 @@ end
 
 local stinking = {} ---@type table<number, { effects: number[] }> by ped
 
----Single flies passing by, now and then. The game has six recordings of about a third of a second and picks one itself.
+---Single flies passing by, now and then, each from its own side to the other. On, off and how loud is under Immersion.
 local function buzz(ped, stench)
     CreateThread(function()
         while stinking[ped] == stench and DoesEntityExist(ped) do
             local at = GetPedBoneCoords(ped, 24818, 0.0, 0.0, 0.0)
-            local near = #(GetEntityCoords(cache.ped) - at) < 12.0
+            local set = State.config and State.config.immersion
+            local near = set and set.flies and set.fliesVolume > 0 and #(GetEntityCoords(cache.ped) - at) < 12.0
             if near then
-                PlaySoundFromCoord(-1, 'Fly_Buzz', at.x + math.random() * 1.6 - 0.8, at.y + math.random() * 1.6 - 0.8, at.z + 0.2 + math.random() * 0.6, 'DLC_Exec_Aftermath_Sounds', false, 0, false)
+                local angle, start = math.random() * 2 * math.pi, GetGameTimer()
+                local way, height = vec3(math.cos(angle), math.sin(angle), 0.0), 0.3 + math.random() * 0.9
+                FX.sound('fly_' .. math.random(5), {
+                    volume = set.fliesVolume / 100 * (0.7 + math.random() * 0.5), rate = 0.9 + math.random() * 0.25, range = 12.0,
+                    coords = function()
+                        local along = math.min(1.0, (GetGameTimer() - start) / 1100) * 2.4 - 1.2
+                        return vec3(at.x + way.x * along - way.y * 0.4, at.y + way.y * along + way.x * 0.4, at.z + height)
+                    end,
+                })
             end
-            Wait(near and math.random(350, 1600) or 1500)
+            Wait(near and math.random(300, 1500) or 1000)
         end
     end)
 end
@@ -88,7 +98,7 @@ function Corpse.reek(ped)
         for _, handle in ipairs(stench.effects) do StopParticleFxLooped(handle, false) end
         return
     end
-    if assets.buzzing then buzz(ped, stench) end
+    buzz(ped, stench)
 end
 
 ---Call this before the body goes.

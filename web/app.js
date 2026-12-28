@@ -16,9 +16,38 @@ function ensureAudio() {
   audio.limit.connect(audio.destination);
   buffers.heaven = heaven(audio.sampleRate).catch(() => null);
   buffers.miracle = miracle(audio.sampleRate).catch(() => null);
+  FLIES.forEach((fly, i) => { buffers[`fly_${i + 1}`] = Promise.resolve(buzz(audio, fly)); });
   for (const name of SOUNDS) {
     buffers[name] = fetch(`sounds/${name}.ogg`).then((r) => r.arrayBuffer()).then((b) => audio.decodeAudioData(b)).catch(() => null);
   }
+}
+
+/* wing beats a second, seconds, where in the pass it is closest, how much it zigzags, whether it stops dead because it landed */
+const FLIES = [[182, 1.1, 0.45, 0.05, false], [214, 0.7, 0.5, 0.03, false], [168, 1.5, 0.6, 0.08, false], [198, 0.9, 0.8, 0.06, true], [236, 0.5, 0.4, 0.04, false]];
+
+/** One fly passing by. Two wing strokes per beat, never quite the same, through a small body that rings around 700 Hz. */
+function buzz(ctx, [beats, seconds, closest, zigzag, lands]) {
+  const rate = 24000, size = Math.floor(rate * seconds), buffer = ctx.createBuffer(1, size, rate), out = buffer.getChannelData(0);
+  const ring = 2 * Math.cos((2 * Math.PI * 700) / rate) * 0.93, damp = 0.93 ** 2;
+  let phase = 0, wander = 0, stroke = 1, y1 = 0, y2 = 0, last = 0, peak = 0;
+  for (let i = 0; i < size; i++) {
+    const t = i / size, past = (t - closest) * 6;
+    wander += (Math.random() - 0.5) * 0.004 - wander * 0.0006;
+    // higher while it comes closer, lower once it is past
+    const hz = beats * (1 - 0.05 * Math.tanh(past) + zigzag * Math.sin(2 * Math.PI * (2.3 * t * seconds + beats)) + wander);
+    phase += hz / rate;
+    if (phase >= 1) { phase -= 1; stroke = 0.85 + Math.random() * 0.3; }
+    const down = Math.exp(-(((phase - 0.25) / 0.09) ** 2)), up = 0.6 * Math.exp(-(((phase - 0.72) / 0.11) ** 2));
+    const wing = (down - up) * stroke + (Math.random() - 0.5) * 0.12 * (down + up);
+    const y = wing + ring * y1 - damp * y2;
+    y2 = y1; y1 = y;
+    const edge = Math.min(1, t * 12, lands ? (1 - t) * 60 : (1 - t) * 6);
+    const v = (y * 0.25 + wing * 0.6) * edge / (1 + past * past * 0.7);
+    out[i] = v - last * 0.4; last = v; // takes the boom out of it
+    peak = Math.max(peak, Math.abs(out[i]));
+  }
+  for (let i = 0; i < size; i++) out[i] *= 0.85 / peak;
+  return buffer;
 }
 
 /**
@@ -540,6 +569,7 @@ function renderGuide() {
       '**Too scary?** Lower the chances under Scares, or the jump scare volume and flash. You can try every scare on yourself there.',
       `**Too rich?** Lower the weights under Loot. The chances update as you type.`,
       `**Players dying?** Hauntings ${s.lethal ? 'can kill at the moment' : 'cannot kill at the moment'}. That is under Scares.`,
+      `**Flies:** the buzzing around the bodies is ${immersion.flies ? `on, at ${immersion.fliesVolume}%` : 'off'}. That is under Immersion.`,
       `**Voices:** character voice lines are ${immersion.voices ? 'on' : 'off'}. That is under Immersion.`,
     ]],
     ['Adding a cemetery', [
