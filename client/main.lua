@@ -5,6 +5,7 @@ local FX = require 'client.fx'
 local Scene = require 'client.scene'
 local Detect = require 'client.detect'
 local Scares = require 'client.scares'
+local Selfie = require 'client.selfie'
 local Mind = require 'client.mind'
 local Insight = require 'client.insight'
 require 'client.crucifix'
@@ -633,12 +634,13 @@ local function checkUnder()
     if State.session then rummage('under', 'under') end
 end
 
----Walks up beside the body and turns to it.
-local function approachBody()
+---Walks up beside the body and turns to it, or away from it for a photo.
+local function approachBody(away)
     local body, at = Scene.body(State.session.scene)
     if not body then return end
     local _, right = Scene.basis(State.session.heading)
-    return walkTo(at.x - right.x * 0.7, at.y - right.y * 0.7, at.z, at) < 2.0
+    local x, y = at.x - right.x * 0.7, at.y - right.y * 0.7
+    return walkTo(x, y, at.z, away and vec3(x - right.x * 5.0, y - right.y * 5.0, at.z) or at) < 2.0
 end
 
 local function friskBody()
@@ -661,18 +663,19 @@ end
 
 local TROUBLE = { reward = 'selfie_reward', zombies = 'selfie_zombies', police = 'selfie_police', haunt = 'selfie_haunt' }
 
-local function selfie()
-    if not approachBody() then return notify('blocked') end
-    local session, ped = State.session, cache.ped
+---What may happen after the flash when nothing jumps out.
+local QUIRKS = { 'whisper', 'knock', 'light', 'steps', 'crows' }
 
-    local phone = FX.object(FX.model(assets.props.phone), GetEntityCoords(ped).x, GetEntityCoords(ped).y, GetEntityCoords(ped).z - 3.0)
-    if phone then
-        SetEntityCollision(phone, false, false)
-        AttachEntityToEntity(phone, ped, GetPedBoneIndex(ped, 28422), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, true, true, false, true, 1, true)
-    end
-    FX.anim(ped, 'cellphone@self', 'selfie', 49)
+---@param pose table one of `selfies` in config/client.lua
+local function selfie(pose)
+    if not approachBody(true) then return notify('blocked') end
+    local session = State.session
+    if not session then return end
+    local body, at, model = Scene.body(session.scene)
+    if not body then return end
+
+    local undo = Selfie.strike(pose, body)
     FX.subtitle(locale('selfie_cheese'), 2000)
-
     local reply = work(2400) and ask('selfie', session)
     if reply then
         session.selfied = true
@@ -680,15 +683,13 @@ local function selfie()
         FX.flash('scare', 0.35)
         Wait(900)
     end
-    FX.delete(phone)
-    ClearPedTasks(ped)
+    undo()
     if not reply then return end
 
     if reply.scare then
-        local body, at, model = Scene.body(session.scene)
-        if body then SetEntityVisible(body, false, false) end -- it is in your face instead
-        Scares.play('jumpscare', { scene = session.scene, at = at, model = model })
-        if body and DoesEntityExist(body) then SetEntityVisible(body, true, false) end
+        Scares.play('jumpscare', { scene = session.scene, at = at, model = model, body = body })
+    elseif reply.quirk then
+        Scares.play(QUIRKS[math.random(#QUIRKS)], { scene = session.scene })
     end
 
     FX.subtitle(locale(TROUBLE[reply.outcome]), 4500)
@@ -712,6 +713,7 @@ local function runAction(action)
     if not ok then
         lib.print.error(err)
         RenderScriptCams(false, false, 0, true, false)
+        FreezeEntityPosition(cache.ped, false)
         ClearPedTasks(cache.ped)
     end
     stopWork()
@@ -721,6 +723,16 @@ end
 local function runStep()
     local session = State.session
     if session then runAction(STEPS[session.stage]) end
+end
+
+---One photo per body, so they get to choose how.
+local function choosePose()
+    local options = {}
+    for i, pose in ipairs(assets.selfies) do
+        options[i] = { title = locale(pose.name), icon = pose.icon, onSelect = function() runAction(function() selfie(pose) end) end }
+    end
+    lib.registerContext({ id = 'cr_graverobbing_selfie', title = locale('selfie'), options = options })
+    lib.showContext('cr_graverobbing_selfie')
 end
 
 ---Third-eye options on the body. Added again if the body is rebuilt after the player wandered off.
@@ -745,7 +757,7 @@ local function watchBody(session)
         {
             name = 'cr_graverobbing_selfie', icon = 'fa-solid fa-camera', label = locale('selfie'), distance = 3.0,
             canInteract = function() return free() and not session.selfied end,
-            onSelect = function() runAction(selfie) end,
+            onSelect = choosePose,
         },
     } })
 end
@@ -940,7 +952,9 @@ end)
 AddEventHandler('onResourceStop', function(resource)
     if resource == cache.resource and State.busy then
         LocalPlayer.state:set('invBusy', false, false)
+        FreezeEntityPosition(cache.ped, false)
         ClearPedTasks(cache.ped)
+        if IsScreenFadedOut() or IsScreenFadingOut() then DoScreenFadeIn(300) end
     end
 end)
 

@@ -52,9 +52,10 @@ local function spotAround(center, min, max, hidden)
     return pick
 end
 
+---@return vector3 spot, table? scene, boolean? coffin whether there is a coffin to look at
 local function graveSpot(ctx)
-    local _, scene = Scene.coffin(ctx.scene)
-    if scene then return vec3(scene.data.x, scene.data.y, scene.ground or scene.data.z - 1.0), scene end
+    local coffin, scene = Scene.coffin(ctx.scene)
+    if scene then return vec3(scene.data.x, scene.data.y, scene.ground or scene.data.z - 1.0), scene, coffin ~= nil and (scene.shown or 0) > 0.5 end
     local here = GetEntityCoords(cache.ped)
     return vec3(here.x, here.y, here.z - 1.0)
 end
@@ -302,16 +303,38 @@ end
 
 local major = {}
 
+---Where to put the camera: in the player's head, but never lower than somebody standing, because they may still be getting
+---up from the grass. Higher when a headstone or a bank of earth is in the way.
+local function eyeFor(ped, look)
+    local head = GetPedBoneCoords(ped, 31086, 0.0, 0.0, 0.0)
+    local ground = FX.land(head.x, head.y, math.max(head.z, GetEntityCoords(ped).z))
+    local eye = vec3(head.x, head.y, math.max(head.z, ground + 1.45))
+    for step = 0, 2 do
+        local at = eye + vec3(0.0, 0.0, step * 0.4)
+        local handle = StartExpensiveSynchronousShapeTestLosProbe(at.x, at.y, at.z, look.x, look.y, look.z, 1 | 16, ped, 4)
+        local _, hit, point = GetShapeTestResult(handle)
+        if not (hit == 1 or hit == true) or #(point - look) < 1.1 then return at end
+    end
+    return eye
+end
+
 ---Holds on the coffin in silence, then puts a face in the camera. `ctx.quick` skips the silence and what follows.
+---`ctx.body` is the body it belongs to: that stays where it is until the face appears, so there is something to stare at.
 function major.jumpscare(ctx)
     local models = ctx.model and { ctx.model } or FX.models(assets.peds.zombies)
     if #models == 0 then return minor.whisper() end
 
     local ped = cache.ped
-    local target, scene = graveSpot(ctx)
-    target = ctx.at or target
-    local eye = GetPedBoneCoords(ped, 31086, 0.0, 0.0, 0.0)
-    local look = target + vec3(0.0, 0.0, 0.15)
+    local target, scene, coffin = graveSpot(ctx)
+    local height = coffin and 0.4 or 0.15
+    if ctx.at then
+        target, height = ctx.at, 0.2
+    elseif not scene then -- nothing to look at, so straight ahead instead of at their own feet
+        local ahead = GetEntityCoords(ped) + GetEntityForwardVector(ped) * 3.0
+        target, height = vec3(ahead.x, ahead.y, FX.land(ahead.x, ahead.y, ahead.z)), 1.2
+    end
+    local look = target + vec3(0.0, 0.0, height)
+    local eye = eyeFor(ped, look)
     local direction = look - eye
     direction = direction / math.max(0.01, #direction)
 
@@ -350,6 +373,7 @@ function major.jumpscare(ctx)
     forward = forward / math.max(0.01, #forward)
     local facing = GetHeadingFromVector_2d(-forward.x, -forward.y)
     local camPos = eye
+    if ctx.body and DoesEntityExist(ctx.body) then SetEntityVisible(ctx.body, false, false) end -- it is in your face instead
     SetEntityVisible(zombie, true, false)
     StopCamPointing(cam)
     SetCamRot(cam, -4.0, 0.0, GetHeadingFromVector_2d(forward.x, forward.y), 2)
@@ -381,6 +405,7 @@ function major.jumpscare(ctx)
     FX.flash('black', 1.0)
     Wait(60)
     FX.delete(zombie)
+    if ctx.body and DoesEntityExist(ctx.body) then SetEntityVisible(ctx.body, true, false) end
     RenderScriptCams(false, false, 0, true, false)
     DestroyCam(cam, false)
     if ctx.quick then return FX.hush(false) end
@@ -1165,10 +1190,7 @@ end
 
 ---The body takes hold of the player: it is suddenly in their face, and it hurts.
 function Scares.grab(ctx)
-    local body = ctx.body
-    if body then SetEntityVisible(body, false, false) end
     if settings().enabled then Scares.play('jumpscare', ctx) end
-    if body and DoesEntityExist(body) then SetEntityVisible(body, true, false) end
     hurt(math.max(10, settings().zombieDamage * 2))
     FX.flash('hurt', 0.9)
     FX.rumble(500, 220)
@@ -1181,7 +1203,7 @@ end
 --------------------------------------------------------------------------------
 
 ---@param name string
----@param ctx { scene?: string, amount?: number, imagined?: boolean, at?: vector3, model?: number }
+---@param ctx { scene?: string, amount?: number, imagined?: boolean, at?: vector3, model?: number, body?: number }
 function Scares.play(name, ctx)
     local scare = minor[name] or major[name]
     if not scare then return end
@@ -1191,6 +1213,7 @@ function Scares.play(name, ctx)
         -- a missing asset must never leave the player stuck behind a scripted camera
         lib.print.error(('scare "%s" failed: %s'):format(name, err))
         RenderScriptCams(false, false, 0, true, false)
+        if ctx and ctx.body and DoesEntityExist(ctx.body) then SetEntityVisible(ctx.body, true, false) end
         if IsScreenFadedOut() or IsScreenFadingOut() then DoScreenFadeIn(300) end
         FX.music(false)
         State.threat, State.risen = false, false

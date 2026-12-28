@@ -93,7 +93,7 @@ Greetings, insults and screams are not listed. The game picks a random recording
 
 | Line | What is said |
 |---|---|
-| `PBJS_AEAB` | |
-| `RECGF_BHAB` | |
 | `PBJS_ABAC` | |
+| `PBJS_AEAB` | |
 | `PBJS_ACAB` | |
+| `RECGF_BHAB` | |

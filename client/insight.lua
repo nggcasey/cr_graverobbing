@@ -81,7 +81,10 @@ local GIFT = 'RECGF_BHAB'       -- "This is for you, you earned it." Another man
 local BLESS = 'PBJS_ABAC'       -- "Oh, bless you all. Bless you."
 local FAREWELL = 'PBJS_ACAB'    -- "Everything's gonna be okay. Like the therapist above says."
 
-local function halt() return State.threat or dead() end
+local door, LEASH = nil, 4.5 ---@type vector3? where the reverend is talking to them
+
+local function strayed() return door ~= nil and #(GetEntityCoords(cache.ped) - door) > LEASH end
+local function halt() return State.threat or dead() or strayed() end
 
 ---One of the reverend's recordings, heard by everyone nearby.
 local function voiced(ped, line)
@@ -139,17 +142,18 @@ local function knock(tip)
     occupied('returning the wallet', function()
         local a = math.rad(tip.heading)
         local ahead = vec3(-math.sin(a), math.cos(a), 0.0)
-        local door = vec3(tip.x, tip.y, tip.z)
-        goTo(door.x, door.y, door.z, tip.heading, 3000)
+        local step = vec3(tip.x, tip.y, tip.z)
+        goTo(step.x, step.y, step.z, tip.heading, 3000)
+        door = step
         if halt() then return end
         FX.anim(cache.ped, 'timetable@jimmy@doorknock@', 'knockdoor_idle', 48, 2600)
         FX.sound('knock', { volume = 0.8 })
         Wait(2800)
 
-        local back = door - ahead * 1.6
+        local back = step - ahead * 1.6
         goTo(back.x, back.y, back.z, tip.heading, 3000)
         FX.sound('creak', { volume = 0.7 })
-        local spot = door + ahead * 0.2
+        local spot = step + ahead * 0.2
         local z = FX.findGround(spot.x, spot.y, spot.z)
         reverend = FX.ped(FX.model(assets.peds.reverend), spot.x, spot.y, z, (tip.heading + 180.0) % 360.0)
         if reverend then
@@ -163,25 +167,28 @@ local function knock(tip)
                 FX.give(cache.ped) -- the wallet
                 Wait(1800)
             end
+            say(reverend, BLESS)
             say(reverend, RIGHT_THING)
+            say(reverend, FAREWELL)
+            voiced(reverend, GIFT)
         end
+        if strayed() then return refused({ error = 'chapel_left' }) end
         if halt() then return end -- they still have the wallet and can knock again
 
-        local reply = lib.callback.await('cr_graverobbing:returnWallet', false)
-        if not reply or reply.error then return refused(reply) end
-        thanked = true
-        Insight.set(nil)
+        -- the money comes last, as he holds it out
         if reverend then
             FX.give(reverend)
             FX.give(cache.ped)
             Show.tell('give')
-            voiced(reverend, GIFT)
+            Wait(900)
         end
-        if reverend then
-            say(reverend, BLESS)
-            say(reverend, FAREWELL)
-        end
+        local reply = lib.callback.await('cr_graverobbing:returnWallet', false)
+        if not reply or reply.error then return refused(reply) end
+        thanked = true
+        Insight.set(nil)
+        Wait(1200)
     end)
+    door = nil
     if reverend then
         FX.sound('creak', { volume = 0.5 })
         Show.finish()

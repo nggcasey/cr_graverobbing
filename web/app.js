@@ -504,7 +504,7 @@ function renderGuide() {
       `**Dig:** ${g.scoops} clean scoops. Each needs ${d.hits} good ${d.hits === 1 ? 'hit' : 'hits'} with E.${d.penalty ? ` A miss makes noise and drops ${d.penalty} ${d.penalty === 1 ? 'scoop' : 'scoops'} of soil back into the hole.` : ' A miss makes noise.'}`,
       '**Open:** press E four times to smash the lid.',
       `**Search:** hold E, up to ${g.maxSearches} ${g.maxSearches === 1 ? 'time' : 'times'}. Every extra search has better loot, more dread and more chance of a witness.`,
-      g.bodyEnabled ? '**The body:** G lifts it out, and G again checks underneath. Use ox_target on it to frisk it or take a selfie. Each one either pays or punishes.' : '**The body** cannot be lifted out at the moment. That is under General.',
+      g.bodyEnabled ? '**The body:** G lifts it out, and G again checks underneath. Use ox_target on it to frisk it or take a selfie. Each one either pays or punishes, and a selfie can also end in a jump scare.' : '**The body** cannot be lifted out at the moment. That is under General.',
       `**Limits:** the same grave can be robbed again after ${g.graveCooldown} minutes. Once five graves within 4 m have been robbed, that patch rests too, except for graves you saved. ${g.hourlyLimit ? `Each player gets ${g.hourlyLimit} coffins an hour.` : 'There is no hourly limit.'} Restarting the script clears the grave cooldowns.`,
     ]],
     ['Secrets players should find out for themselves', [

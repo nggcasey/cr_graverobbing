@@ -16,6 +16,7 @@
 		description = 'Take one when the dead start talking back.',
 		client = {
 			anim = { dict = 'mp_suicide', clip = 'pill' },
+			prop = { model = 'prop_cs_pills', bone = 28422, pos = vec3(0.0, 0.0, 0.0), rot = vec3(0.0, 0.0, 0.0) },
 			usetime = 2500,
 			cancel = true,
 		},

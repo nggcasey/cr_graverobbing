@@ -74,7 +74,7 @@ Remove the old folder, change `ensure graverobbing` to `ensure cr_graverobbing`,
 - At night in a cemetery, use ox_target on a headstone, or use the shovel from your inventory while facing one.
 - **Digging:** press E when the marker is in the green. Missing hits rock, which makes noise and can drop soil back into the hole. Difficulty sets how many good hits each scoop needs.
 - **Opening:** press E four times to smash the lid.
-- **The body:** press G at the open coffin to lift it out, then G again to check underneath. Use ox_target on the body to frisk it or take a selfie with it. Every one of these is a gamble: it either pays or punishes, and frisking pays best. The selfie always ends badly for your nerves. It either causes trouble or earns a text from the dead, with money sent to the robber's bank. The text goes through npwd when it is running, and shows on screen otherwise.
+- **The body:** press G at the open coffin to lift it out, then G again to check underneath. Use ox_target on the body to frisk it or take a selfie with it. Every one of these is a gamble: it either pays or punishes, and frisking pays best. The selfie has six poses, including lying down next to the body. It either causes trouble or earns a text from the dead, with money sent to the robber's bank, and sometimes something jumps out as well. The text goes through npwd when it is running, and shows on screen otherwise.
 - **Searching:** hold E. After each search you can walk away or go deeper. Going deeper means better loot, more dread and more chance of a witness.
 - If something attacks, you are free to fight or run. Come back to the grave afterwards and carry on.
 - **Zombies** run from a silver crucifix. Use it from the inventory and face them until they fall apart. It can be held up at any time, and players nearby see it, but it only glows and works when there are zombies. X, or using it again, lowers it. Players are only given hints about this, and the hints stop once they have done it.
@@ -93,7 +93,7 @@ Now and then what climbs out is only the Vinewood Zombie, who offers to listen t
 
 1. Paying brings a vision of the memorial bench on the hill above the cemetery, and a marker. The vision lasts 15 seconds, and X ends it early.
 2. A wallet lies under the bench. Click it to open it and to take out what is inside. It holds no money, only who Chris Edwards was. Only the player who paid can see it or take it.
-3. Knocking at the chapel returns it. The reverend comes out, speaks in recorded lines from the game, and gives a cash reward and a Chris Edwards card.
+3. Knocking at the chapel returns it. The reverend comes out, speaks in recorded lines from the game, and then gives a cash reward and a Chris Edwards card. Walking off while he talks ends it, but the player keeps the wallet and can knock again.
 4. Once he is back inside, light comes down on the player and cures everything: health, wounds, bleeding, hunger, thirst, stress, drug effects, hauntings and hallucinations.
 
 Using the card shows a picture, and turning it over tells his story. To use a photo, save one you have the right to use as `web/card/chris.jpg` (or `.png`). Without one the card shows a drawing of his bench.

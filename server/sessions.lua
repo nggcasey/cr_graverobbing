@@ -593,14 +593,18 @@ end
 
 local TROUBLE = { { 'zombies', 40 }, { 'police', 25 }, { 'haunt', 35 } }
 
----A photo with the dead. Always rude; sometimes pays.
+---A photo with the dead. Always rude; sometimes pays. Something may also jump out, or a smaller thing happens, or nothing.
 function Sessions.selfie(src, token)
     local session, reason = bodyStep(src, token, 'selfied', true)
     if not session then return { error = reason } end
     session.extra = (session.extra or 0) + 20
 
     local s = Store.settings.scares
-    local result = { scare = s.enabled }
+    local result = {}
+    if s.enabled then
+        result.scare = chance(Store.settings.general.selfieScare)
+        result.quirk = not result.scare and chance(60)
+    end
 
     if chance(Store.settings.general.selfieReward) then
         local general = Store.settings.general

@@ -2,6 +2,16 @@
 
 The version is in `fxmanifest.lua`. Where a version changed an item, compare `install/items.lua` with your own; everything else only needs `refresh` and `ensure cr_graverobbing`.
 
+## 1.19.0
+
+Changed item: `antipsychotics`. Add the `prop` line from `install/items.lua` to yours and restart the whole server.
+
+- Added: six poses for the selfie with the body, one of them lying down next to it.
+- Added: a pill bottle in the hand of whoever takes a pill. Players nearby see it too.
+- Changed: a selfie only ends in a jump scare some of the time, 35% by default. That is under General.
+- Changed: the reverend blesses the player first, and hands over the money when he has finished talking.
+- Fixed: jump scares by the body stared at bare ground, and the view could end up in the ground while the player was getting up.
+
 ## 1.18.0
 
 **Choose your dispatch system after updating:** `/graveadmin`, then Police. Detecting it automatically is gone, so that calls never go somewhere you did not expect. Until you choose, officers get the built-in alert.
