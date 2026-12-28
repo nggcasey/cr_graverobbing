@@ -49,7 +49,7 @@ return {
         { name = 'pose_peace', icon = 'hand-peace', dict = 'cellphone@self@franklin@', clip = 'peace' },
         { name = 'pose_sign', icon = 'hand-spock', dict = 'cellphone@self@franklin@', clip = 'west_coast' },
         { name = 'pose_finger', icon = 'hand-middle-finger', dict = 'cellphone@self@trevor@', clip = 'proud_finger' },
-        { name = 'pose_kneel', icon = 'person-praying', dict = 'cellphone@self', clip = 'selfie', stance = 'kneel' },
+        { name = 'pose_kneel', icon = 'person-praying', dict = 'cellphone@self@franklin@', clip = 'peace', stance = 'kneel' }, -- a clip that also moves the left arm, or it stays behind the head
         { name = 'pose_lie', icon = 'bed', dict = 'cellphone@self', clip = 'selfie', stance = 'lie' },
     },
 

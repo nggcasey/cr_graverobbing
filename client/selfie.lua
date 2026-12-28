@@ -6,7 +6,7 @@ local FX = require 'client.fx'
 local Selfie = {}
 
 local HEAD, PELVIS, HAND = 31086, 11816, 28422
-local LEFT_ARM, RIGHT_ARM = 3, 4 -- for SetIkTarget
+local RIGHT_ARM = 4 -- for SetIkTarget
 local BESIDE = 0.65 -- metres between the two heads when lying down
 
 local function bone(ped, id) return GetPedBoneCoords(ped, id, 0.0, 0.0, 0.0) end
@@ -257,8 +257,8 @@ local function grip(eye, look, fov, shoulder, dead)
     local side = across * theirs > 0.0 and 0.0 or across * 0.7
     local best
     for deep = 0.3, 0.6, 0.05 do -- as far forward as the arm can reach
-        local hand = eye + ahead * deep + right * side - up * (math.tan(math.rad(fov / 2)) * deep + 0.24)
-        if #(hand - shoulder) < 0.58 then return hand end
+        local hand = eye + ahead * deep + right * side - up * (math.tan(math.rad(fov / 2)) * deep + 0.32) -- the fingers stick out a good way
+        if #(hand - shoulder) < 0.6 then return hand end
         if not best or #(hand - shoulder) < #(best - shoulder) then best = hand end
     end
     return best
@@ -278,20 +278,22 @@ local function frame(ped, body, down)
         if arm > ARM_LENGTH then cost = cost + (arm - ARM_LENGTH) * 400.0 end
         local look, fov = bothIn(eye, face, dead)
         if fov > 75.0 then cost = cost + (fov - 75.0) * 5.0 end
-        if clearance(eye, dead, whole) < 0.0 then cost = cost + 400.0 end
+        local clear = clearance(eye, dead, whole)
+        if clear < 0.0 then cost = cost + 400.0 end
+        cost = cost + math.max(0.0, 0.18 - clear) * 500.0 -- all of the face, not half of it
         if clearance(eye, chest, whole) < 0.0 then cost = cost + 40.0 end
         if clearance(eye, hips, whole) < 0.0 then cost = cost + 15.0 end
-        if looks and not down then cost = cost + math.max(0.0, angle(looks, eye - face) - 25.0) * 1.5 end
+        if not down then cost = cost + math.max(0.0, #(grip(eye, look, math.max(45.0, math.min(85.0, fov)), shoulder, dead) - shoulder) - 0.66) * 400.0 end -- the hand has to get out of the picture
+        if looks and not down then cost = cost + math.max(0.0, angle(looks, eye - face) - 25.0) * 4.0 end
         options[#options + 1] = { eye = eye, look = look, fov = math.max(45.0, math.min(85.0, fov)), cost = cost + fov * 0.4 + #(eye - dead) * 15.0 }
     end
 
     if down then
-        local middle, side = (face + dead) / 2, vec3(-down.y, down.x, 0.0)
-        for back = 3, 7 do -- in line with the two of them, so they are upright in the picture
-            for across = -1, 1 do
-                for height = 6, 10 do
-                    consider(middle - down * (back / 10) + side * (across / 10) + vec3(0.0, 0.0, height / 10), back * 2 + math.abs(across) * 20)
-                end
+        local middle = (face + dead) / 2
+        for back = 3, 7 do -- right between the two of them, so they are upright in the picture
+            for height = 6, 11 do
+                consider(middle - down * (back / 10) + vec3(0.0, 0.0, height / 10), back * 2)
+                options[#options].look = middle
             end
         end
     else
@@ -308,7 +310,7 @@ local function frame(ped, body, down)
     end
     table.sort(options, function(a, b) return a.cost < b.cost end)
 
-    for i = 1, math.min(#options, 40) do
+    for i = 1, math.min(#options, 120) do
         local o = options[i]
         if o.eye.z > FX.land(o.eye.x, o.eye.y, o.eye.z) + 0.3 and open(o.eye, face, ped) and open(o.eye, dead, ped) then return o.eye, o.look, o.fov end
     end
@@ -323,7 +325,7 @@ function Selfie.spot(body, x, y)
     local along, head = lies(body), bone(body, HEAD)
     if not along then return x, y end
     local chest = bone(body, 24818)
-    local past = (head.x - chest.x) * along.x + (head.y - chest.y) * along.y + 0.4
+    local past = (head.x - chest.x) * along.x + (head.y - chest.y) * along.y + 0.6
     local from, to = vec3(x, y, head.z + 0.5), vec3(x + along.x * (past + 0.4), y + along.y * (past + 0.4), head.z + 0.5)
     if not open(from, to, cache.ped) then return x, y end
     return x + along.x * past, y + along.y * past
@@ -381,19 +383,17 @@ function Selfie.strike(choice, body)
         if cam then DestroyCam(cam, false) end
         cam = lens
         if phone then SetEntityVisible(phone, false, false) end -- it is the camera now
-        TaskLookAtCoord(ped, eye.x, eye.y, eye.z, 6000, 2048, 3)
+        if not down or choice.look then TaskLookAtCoord(ped, eye.x, eye.y, eye.z, 6000, 2048, 3) end -- on their back they turn away from it instead
         ClearPrints()
         TaskLookAtCoord(body, eye.x, eye.y, eye.z, 6000, 2048, 3)
 
         local dead = bone(body, HEAD)
         local hand = grip(eye, look, fov, bone(ped, SHOULDER), dead)
-        local rest = choice.stance == 'kneel' and bone(ped, 58271) + GetEntityForwardVector(ped) * 0.2 + vec3(0.0, 0.0, 0.08)
         local lamp = dead + (eye - dead) * 0.45 + vec3(0.0, 0.0, 0.15)
         CreateThread(function()
             while not over do
                 HideHudAndRadarThisFrame()
                 SetIkTarget(ped, RIGHT_ARM, 0, -1, hand.x, hand.y, hand.z, 0, 250, 250)
-                if rest then SetIkTarget(ped, LEFT_ARM, 0, -1, rest.x, rest.y, rest.z, 0, 250, 250) end -- on the thigh; the clip has it behind the head
                 DrawLightWithRange(eye.x, eye.y, eye.z, 255, 244, 230, 4.0, 0.8) -- the light of the phone
                 DrawLightWithRange(lamp.x, lamp.y, lamp.z, 255, 244, 230, 2.5, 1.2) -- as far as the body
                 Wait(0)
