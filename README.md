@@ -129,7 +129,7 @@ Members of `group.admin` can use both commands. Changes apply straight away and 
 | Scares | Chance and weight of each scare, zombie and ghost strength, crucifix wear, whether they can kill, and buttons to try each one on yourself. Players nearby also see the Vinewood Zombie when you try him |
 | Hallucinations | How quickly players fall ill, how often episodes come, pill strength, and check or cure one player |
 | Cemeteries | Add, resize, open or close cemeteries, and mark or place graves |
-| Immersion | Volume, voice lines, subtitles, music, epitaphs, cinematic camera, lightning |
+| Immersion | Volume, voice lines, subtitles, music, epitaphs, the painted hole, cinematic camera, lightning |
 
 **Custom maps:** stand in the cemetery, add it on the Cemeteries page, then choose *Place and mark graves*. You can mark headstones that already exist or place new ones. *Saved graves only* limits a cemetery to the graves you marked.
 
@@ -163,7 +163,7 @@ The admin panel, headstone inscriptions and item names are in English only. Aler
 - Every admin request checks the permission again on the server. Values are clamped, and items must exist in ox_inventory.
 - All requests are rate limited. Suspicious ones are written to the console and `lib.logger`. Set `strikesToKick` in `config/server.lua` to kick repeat offenders.
 - No networked entities are created, so strict entity lockdown can stay on.
-- The hole in the ground is painted on top of the grass, because scripts cannot cut the terrain. The soil comes from the pictures in `web/soil`, which can be swapped for others of the same size. While there is snow, the `_snow` versions are used. After a bad scoop the sides cave in: the hole keeps its shape and fills with loose earth, and the next clean scoop clears it. It is drawn in full within 16 m, simply up to 60 m, and not at all beyond that.
+- The hole in the ground is painted on top of the grass, because scripts cannot cut the terrain. The soil comes from the pictures in `web/soil`, which can be swapped for others of the same size. While there is snow, the `_snow` versions are used. After a bad scoop the sides cave in: the hole keeps its shape and fills with loose earth, and the next clean scoop clears it. It is drawn in full within 16 m, simply up to 60 m, and not at all beyond that. Only the closest hole is drawn in full, and all of them together stay under a fixed number of triangles, because the game crashes when scripts draw too many. If games still crash near open graves, switch it off under Immersion.
 - Graves, bodies, tools and lanterns are sent only to players within 100 m, and the Vinewood Zombie and the reverend only to players within 60 m. Everybody else is sent nothing about them.
 
 Some things stay on the client and cannot be enforced: a cheater can time every scoop perfectly or ignore the scares. Neither gives extra loot beyond the normal limits.

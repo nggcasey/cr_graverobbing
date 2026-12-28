@@ -484,6 +484,7 @@ function renderGuide() {
       '**Loot never appears:** the server console lists items ox_inventory does not know.',
       '**Zombies, bodies or the reverend are missing:** your anticheat may be blocking local peds. Allow this resource.',
       '**A player cannot stop hallucinating:** cure them on the Hallucinations page.',
+      '**Games crash near open graves:** switch off the painted hole under Immersion and see if it stops.',
       '**After an update:** use refresh, then ensure cr_graverobbing. New items need a full server restart.',
     ]],
   ];

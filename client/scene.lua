@@ -4,6 +4,7 @@
     from them, so no networked objects are created and entity lockdown can stay on.
 ]]
 local assets = require 'config.client'
+local State = require 'client.state'
 local FX = require 'client.fx'
 local Hole = require 'client.hole'
 
@@ -400,6 +401,8 @@ CreateThread(function()
         local nearby = {}
         for id, scene in pairs(Scene.list) do nearby[id] = scene end
 
+        -- only the closest hole is drawn in full, and it goes first: all of them share one limit
+        local holes = {}
         for id, scene in pairs(nearby) do
             local distance = #(here - vec3(scene.data.x, scene.data.y, scene.data.z))
             if distance < VIEW then
@@ -422,15 +425,23 @@ CreateThread(function()
                         glow = 0.4
                     end
                 end
-                if scene.hole and scene.shown and distance < VIEW then
+                if scene.hole and scene.shown and State.config and State.config.immersion.hole then
                     sleep = 0
                     -- the hole stays as wide as it has ever been; only how deep it is can go back
                     scene.widest = math.max(scene.widest or (scene.data.loose and scene.data.peak) or 0.0, scene.shown)
-                    Hole.draw(scene.hole, scene, math.max(0.0, math.min(1.0, scene.widest / DUG)), math.max(0.0, math.min(1.0, scene.shown / DUG)),
-                        math.max(0.0, math.min(1.0, (scene.shown - RISES) / (1.0 - RISES))), glow)
+                    holes[#holes + 1] = { scene = scene, distance = distance, glow = glow }
                 end
             elseif scene.built then
                 clear(scene)
+            end
+        end
+
+        table.sort(holes, function(a, b) return a.distance < b.distance end)
+        for i = 1, #holes do
+            local scene = holes[i].scene
+            if scene.hole and scene.shown and scene.widest then
+                Hole.draw(scene.hole, scene, math.max(0.0, math.min(1.0, scene.widest / DUG)), math.max(0.0, math.min(1.0, scene.shown / DUG)),
+                    math.max(0.0, math.min(1.0, (scene.shown - RISES) / (1.0 - RISES))), holes[i].glow, i == 1)
             end
         end
 

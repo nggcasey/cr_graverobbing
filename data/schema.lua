@@ -109,6 +109,7 @@ return {
             { key = 'subtitles', type = 'bool', default = false, label = 'Subtitles for the Vinewood Zombie and the reverend', help = 'Not finished: lines without a transcript use the text in the player\'s own game. See TODO.md.' },
             { key = 'music', type = 'bool', default = true, label = 'Rockstar chase music', help = 'Plays the Halloween score during zombie and ghost chases.' },
             { key = 'epitaphs', type = 'bool', default = true, label = 'Headstone inscriptions' },
+            { key = 'hole', type = 'bool', default = true, label = 'Painted hole in the ground', help = 'Switch this off if games crash near open graves. The coffin then comes up through the grass, next to the dirt pile.' },
             { key = 'cinematic', type = 'bool', default = true, label = 'Cinematic camera on opening' },
             { key = 'lightning', type = 'bool', default = true, label = 'Lightning during ghost scares' },
         },

@@ -10,11 +10,15 @@
 ]]
 local Hole = {}
 
-local SIDES, DEPTH = 24, 1.1   -- SIDES has to be even
+local SIDES, DEPTH = 20, 1.1   -- SIDES has to be even
 local REST = 0.1               -- the gap around the coffin once it is up, this far below the grass at its deepest
 local SLIDE, CLEAR = 1300, 500 -- ms for a cave-in, and for shovelling it out again
 local LIFT = 0.035             -- above the grass, so small bumps do not poke through
 local DETAIL_AT = 16.0         -- metres; further away there are no loose clods, and the hole is just dark
+-- The game keeps every triangle that scripts draw in one list of a fixed size and does not check for the end of it. Drawing
+-- too many overwrites the game's own memory and crashes it. The real size is not documented, so stay far below what has worked.
+local MOST = 400               -- triangles in one picture, for all graves together
+local BANK = 210               -- of those, kept for the bank and for a second grave; loose clods in the hole are left out first
 local LANTERN = { 0.75, 0.75, 0.32 }
 local NIGHT, DUSK, DAY = { 0.40, 0.41, 0.45 }, { 0.62, 0.58, 0.56 }, { 1.0, 0.98, 0.95 }
 local SNOW_LIGHT = { 1.12, 1.18, 1.28 } -- snow throws some of the sky back
@@ -156,9 +160,9 @@ local function lump(seed, r, f, h, size, shade)
     return faces
 end
 
-local STEPS = { 0.0, 0.09, 0.19, 0.34, 0.52 } -- the bank, outwards from the edge
-local STRIP = { 0.0, 0.18, 0.38, 0.66, 1.0 }  -- where that is on the picture, which ends in loose crumbs
-local BANDS = { 0.0, 0.25, 0.58, 1.0 }        -- the walls, downwards
+local STEPS = { 0.0, 0.1, 0.27, 0.52 } -- the bank, outwards from the edge
+local STRIP = { 0.0, 0.2, 0.52, 1.0 }  -- where that is on the picture, which ends in loose crumbs
+local BANDS = { 0.0, 0.4, 1.0 }        -- the walls, downwards
 
 ---Works out every corner for a hole dug this far.
 ---@param size number 0 is untouched grass, 1 is fully dug
@@ -187,8 +191,8 @@ local function shape(hole, size, depth, opened)
         bank[i] = {}
         for j = 1, #STEPS do
             local rough = noise(seed, i * 7 + j)
-            local off = (STEPS[j] + ((j == 2 or j == 3) and (rough - 0.5) * 0.07 or 0.0)) * (0.5 + 0.5 * size)
-            local high = j == 1 and 0.0 or j == 2 and 0.045 + rough * 0.05 or j == 3 and 0.06 + rough * 0.09 or j == 4 and 0.015 + rough * 0.04 or 0.012 - LIFT
+            local off = (STEPS[j] + ((j == 2 or j == 3) and (rough - 0.5) * 0.08 or 0.0)) * (0.5 + 0.5 * size)
+            local high = j == 1 and 0.0 or j == 2 and 0.045 + rough * 0.05 or j == 3 and 0.045 + rough * 0.075 or 0.012 - LIFT
             bank[i][j] = { edge[i][1] + out[i][1] * off, edge[i][2] + out[i][2] * off, j == #STEPS and high or high * size * (1.0 - 0.3 * mess), 0.0, STRIP[j] }
         end
     end
@@ -209,7 +213,7 @@ local function shape(hole, size, depth, opened)
     for i = 1, SIDES do
         local n = i % SIDES + 1
         for j = 1, #STEPS - 1 do
-            local list = j <= 2 and hole.inner or hole.outer
+            local list = j == 1 and hole.inner or hole.outer
             face(list, bank[i][j], bank[i][j + 1], bank[n][j + 1])
             face(list, bank[i][j], bank[n][j + 1], bank[n][j])
         end
@@ -225,7 +229,7 @@ local function shape(hole, size, depth, opened)
         deep[i] = depth - mess * math.min(depth * 0.6, 0.05 + noise(seed, i // 3 + 600) * 0.16 + noise(seed, i + 620) * 0.05)
         for j = 1, #BANDS do
             local down = BANDS[j] * deep[i]
-            local bulge = (j == 2 or j == 3) and noise(seed, i * 5 + j + 200) * (0.05 + 0.05 * mess) * math.min(1.0, depth * 3.0) or 0.0
+            local bulge = j == 2 and noise(seed, i * 5 + j + 200) * (0.05 + 0.05 * mess) * math.min(1.0, depth * 3.0) or 0.0
             local r, f = edge[i][1] - out[i][1] * bulge, edge[i][2] - out[i][2] * bulge
             local dark = gloom(down) * (0.85 + noise(seed, i * 11 + j) * 0.3)
             wall[i][j] = { r, f, -down, round(i - 1), down / DEPTH, lit(r, f, -down, -out[i][1], -out[i][2], 0.0) * dark, dark }
@@ -268,24 +272,36 @@ local function shape(hole, size, depth, opened)
         face(hole.floor, b, c, lip[n])
         face(above, lip[i], lip[n], foot[n])
         face(above, lip[i], foot[n], foot[i])
-        face(above, foot[i], foot[n], inside[n])
-        face(above, foot[i], inside[n], inside[i])
-        face(above, inside[i], inside[n], middle)
+        if opened or banked == 0.0 then -- under a closed coffin nobody can see it
+            face(above, foot[i], foot[n], inside[n])
+            face(above, foot[i], inside[n], inside[i])
+            face(above, inside[i], inside[n], middle)
+        end
     end
 
     -- what is left of the inside from far away
     hole.cover = {}
     local dark = { 0.0, 0.0, 0.0, 0.5, 0.5, 0.0, 0.3 }
-    for i = 1, SIDES do
-        local a, b = edge[i], edge[i % SIDES + 1]
+    for i = 1, SIDES, 2 do
+        local a, b = edge[i], edge[(i + 1) % SIDES + 1]
         face(hole.cover, { a[1], a[2], 0.0, 0.5 + a[1] / hole.wide * 0.48, 0.5 + a[2] / hole.long * 0.48, 0.1, 0.5 },
             { b[1], b[2], 0.0, 0.5 + b[1] / hole.wide * 0.48, 0.5 + b[2] / hole.long * 0.48, 0.1, 0.5 }, dark)
     end
 
+    -- the bank as it looks from further away, or while another grave is closer
+    hole.simple = {}
+    for i = 1, SIDES, 2 do
+        local n = (i + 1) % SIDES + 1
+        face(hole.simple, bank[i][1], bank[i][3], bank[n][3])
+        face(hole.simple, bank[i][1], bank[n][3], bank[n][1])
+        face(hole.simple, bank[i][3], bank[i][#STEPS], bank[n][#STEPS])
+        face(hole.simple, bank[i][3], bank[n][#STEPS], bank[n][3])
+    end
+
     -- loose clods, on the bank, rolled into the grass and fallen in
     hole.clods, hole.fallen = {}, {}
-    for k = 1, 14 do
-        local i, j = math.floor(noise(seed, k + 400) * SIDES) + 1, math.floor(noise(seed, k + 430) * 3) + 3
+    for k = 1, 8 do
+        local i, j = math.floor(noise(seed, k + 400) * SIDES) + 1, math.floor(noise(seed, k + 430) * 2) + 3
         local p, big = bank[i][j], (0.022 + noise(seed, k + 460) ^ 2 * 0.05) * (0.4 + 0.6 * size)
         hole.clods[k] = { out = out[i], at = p, faces = lump(seed + k, p[1], p[2], p[3] + big * 0.35, big, 1.0) }
     end
@@ -295,14 +311,14 @@ local function shape(hole, size, depth, opened)
         local list = h > 0.0 and hole.risen or hole.fallen
         list[#list + 1] = lump(seedling, r, f, h, big, gloom(math.max(0.0, -h)))
     end
-    for k = 1, 8 do
+    for k = 1, 4 do
         local p, t = edge[math.floor(noise(seed, k + 500) * SIDES) + 1], between(0.45 + noise(seed, k + 520) * 0.42, 0.95, full)
         local big = (0.025 + noise(seed, k + 540) * 0.045) * (0.4 + 0.6 * size) * (1.0 - 0.4 * full)
         drop(seed + k + 50, p[1] * t, p[2] * t, between(-depth, 0.0, full) + 0.03 + big * 0.5, big)
     end
     -- the ones a cave-in brings down: off the bank, over the edge, and they stay until they are shovelled out
     if mess > 0.0 then
-        for k = 1, 18 do
+        for k = 1, 9 do
             local i = math.floor(noise(seed, k + 700) * SIDES) + 1
             local p, rest = edge[i], between(0.5 + noise(seed, k + 720) * 0.4, 0.93 + noise(seed, k + 720) * 0.06, full)
             local big = (0.035 + noise(seed, k + 740) ^ 2 * 0.075) * (hole.falls and 1.0 or mess) * (1.0 - 0.35 * full)
@@ -361,14 +377,24 @@ local function clip(points, rim, sides)
 end
 
 local frame = 0 -- corners are shared, so each is worked out once per picture
+local left, pictured = MOST, -1
+
+---How many triangles may still be drawn in this picture.
+local function budget()
+    local current = GetFrameCount()
+    if current ~= pictured then pictured, left = current, MOST end
+    return left
+end
+Hole.budget = budget
 
 ---@param scene table a surveyed grave: ground, right, forward, up
 ---@param size number how wide it is, 0 is untouched grass, 1 is fully dug
 ---@param dug number how deep it is, 0 to 1
 ---@param up number how far the coffin has come out, 0 to 1
 ---@param glow number brightness of the lantern, 0 when it is out
-function Hole.draw(hole, scene, size, dug, up, glow)
-    if size <= 0.02 then return end
+---@param nearest boolean only one grave at a time is drawn in full
+function Hole.draw(hole, scene, size, dug, up, glow, nearest)
+    if size <= 0.02 or budget() <= 0 then return end
     local moving, opened = slump(hole), scene.data.opened == true
     -- the earth follows the coffin up and down, but never in one jump
     local wanted = math.min(1.0, up / 0.12)
@@ -410,6 +436,8 @@ function Hole.draw(hole, scene, size, dug, up, glow)
         p.r, p.g, p.b = red < 255.0 and red or 255.0, green < 255.0 and green or 255.0, blue < 255.0 and blue or 255.0
     end
     local function triangle(picture, a, b, c)
+        if left <= 0 then return end
+        left = left - 1
         if a.now ~= now then place(a) end
         if b.now ~= now then place(b) end
         if c.now ~= now then place(c) end
@@ -425,7 +453,7 @@ function Hole.draw(hole, scene, size, dug, up, glow)
     local eye = GetFinalRenderedCamCoord()
     local ex, ey, ez = eye.x - mx, eye.y - my, eye.z - mz
     local er, ef, eh = ex * rx + ey * ry + ez * rz, ex * fx + ey * fy + ez * fz, ex * ux + ey * uy + ez * uz - LIFT
-    local close = er * er + ef * ef + eh * eh < DETAIL_AT * DETAIL_AT
+    local close = nearest and er * er + ef * ef + eh * eh < DETAIL_AT * DETAIL_AT
     local function towards(t)
         local a = t[1]
         return (er - a[1]) * t[4] + (ef - a[2]) * t[5] + (eh - a[3]) * t[6] > 0
@@ -439,6 +467,7 @@ function Hole.draw(hole, scene, size, dug, up, glow)
 
     if not close then
         solid(FLOOR, hole.cover)
+        return solid(RIM, hole.simple)
     elseif eh > 0.05 then
         -- the walls that face the camera, and the edges that can be in front of them, as lines
         local rim, near, far, nearR, nearF, nearC = hole.rim, {}, {}, {}, {}, {}
@@ -499,13 +528,11 @@ function Hole.draw(hole, scene, size, dug, up, glow)
             end
         end
         below(FLOOR, hole.floor)
-        for k = 1, #hole.fallen do below(FLOOR, hole.fallen[k]) end
+        for k = 1, left > BANK and #hole.fallen or 0 do below(FLOOR, hole.fallen[k]) end
     end
 
-    if close then
-        solid(FLOOR, hole.bed)
-        for k = 1, #hole.risen do solid(FLOOR, hole.risen[k]) end
-    end
+    solid(FLOOR, hole.bed)
+    for k = 1, left > BANK and #hole.risen or 0 do solid(FLOOR, hole.risen[k]) end
 
     -- the far side first, then the bank, then what lies in front of it
     local function clods(behind)
@@ -515,10 +542,10 @@ function Hole.draw(hole, scene, size, dug, up, glow)
             if hidden == behind then solid(FLOOR, clod.faces) end
         end
     end
-    if close then clods(true) end
     solid(RIM, hole.inner)
     solid(RIM, hole.outer)
-    if close then clods(false) end
+    clods(true)
+    clods(false)
 end
 
 return Hole
