@@ -16,27 +16,9 @@ function ensureAudio() {
   audio.limit.connect(audio.destination);
   buffers.heaven = heaven(audio.sampleRate).catch(() => null);
   buffers.miracle = miracle(audio.sampleRate).catch(() => null);
-  buffers.flies = Promise.resolve(flies(audio));
   for (const name of SOUNDS) {
     buffers[name] = fetch(`sounds/${name}.ogg`).then((r) => r.arrayBuffer()).then((b) => audio.decodeAudioData(b)).catch(() => null);
   }
-}
-
-/** Four flies that come and go, six seconds long. Every wobble fits a whole number of times, so the loop has no seam. */
-function flies(ctx) {
-  const seconds = 6, rate = 16000, size = rate * seconds, buffer = ctx.createBuffer(1, size, rate), out = buffer.getChannelData(0);
-  for (const [hz, drift, comes, start, loud] of [[176, 2, 3, 0, 0.5], [203, 3, 2, 0.3, 0.45], [231, 5, 4, 0.55, 0.3], [158, 1, 1, 0.8, 0.4]]) {
-    for (let i = 0; i < size; i++) {
-      const t = i / size, turn = 2 * Math.PI;
-      // whole turns per loop, plus a bend up and down as the fly passes by
-      const phase = hz * seconds * t + 5 * Math.sin(turn * drift * t) + 1.2 * Math.sin(turn * drift * 7 * t);
-      const near = Math.max(0, Math.sin(turn * (comes * t + start))) ** 1.5, flutter = 0.8 + 0.2 * Math.sin(turn * 23 * seconds * t);
-      let wave = 0;
-      for (let n = 1; n <= 8; n++) wave += Math.sin(turn * phase * n) / n ** 0.8;
-      out[i] += wave * loud * (0.12 + 0.88 * near) * flutter * 0.32;
-    }
-  }
-  return buffer;
 }
 
 /**

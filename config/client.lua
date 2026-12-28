@@ -54,7 +54,8 @@ return {
     },
 
     -- What hangs around a body: { asset, effect, bone, height above it, size, strength }. `smell = false` turns it all off,
-    -- also the buzzing and the coughing.
+    -- also the buzzing and the coughing. `buzzing = false` only turns off the sound of the flies.
+    buzzing = true,
     smell = {
         { 'core', 'ent_amb_fly_swarm', 24818, 0.35, 1.0, 1.0 },     -- flies over the chest
         { 'core', 'ent_amb_fly_swarm', 31086, 0.2, 0.7, 1.0 },      -- and around the head

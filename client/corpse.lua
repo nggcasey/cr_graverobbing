@@ -58,7 +58,21 @@ function Corpse.still(ped)
     SetFacialIdleAnimOverride(ped, 'dead_1', 0)
 end
 
-local stinking = {} ---@type table<number, { effects: number[], sound: number }> by ped
+local stinking = {} ---@type table<number, { effects: number[] }> by ped
+
+---Single flies passing by, now and then. The game has six recordings of about a third of a second and picks one itself.
+local function buzz(ped, stench)
+    CreateThread(function()
+        while stinking[ped] == stench and DoesEntityExist(ped) do
+            local at = GetPedBoneCoords(ped, 24818, 0.0, 0.0, 0.0)
+            local near = #(GetEntityCoords(cache.ped) - at) < 12.0
+            if near then
+                PlaySoundFromCoord(-1, 'Fly_Buzz', at.x + math.random() * 1.6 - 0.8, at.y + math.random() * 1.6 - 0.8, at.z + 0.2 + math.random() * 0.6, 'DLC_Exec_Aftermath_Sounds', false, 0, false)
+            end
+            Wait(near and math.random(350, 1600) or 1500)
+        end
+    end)
+end
 
 ---Flies, bad air and buzzing around a body that lies where it will stay.
 function Corpse.reek(ped)
@@ -74,8 +88,7 @@ function Corpse.reek(ped)
         for _, handle in ipairs(stench.effects) do StopParticleFxLooped(handle, false) end
         return
     end
-    local at = GetPedBoneCoords(ped, 24818, 0.0, 0.0, 0.0)
-    stench.sound = FX.sound('flies', { loop = true, coords = vec3(at.x, at.y, at.z + 0.3), range = 9.0, volume = 0.5, fade = 800 })
+    if assets.buzzing then buzz(ped, stench) end
 end
 
 ---Call this before the body goes.
@@ -85,7 +98,6 @@ function Corpse.air(ped)
     stinking[ped] = nil
     for _, handle in ipairs(stench.effects) do StopParticleFxLooped(handle, false) end
     stench.effects = {}
-    FX.stopSound(stench.sound)
 end
 
 ---The smell hits the player. Others see it too.
