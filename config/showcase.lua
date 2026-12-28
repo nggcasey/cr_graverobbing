@@ -62,4 +62,12 @@ return {
         { 'mourning_ring', 'Mourning ring', 'rare' },
         { 'cursed_idol', 'Cursed idol', 'legendary' },
     },
+
+    -- The finds shown to players. Keep anything that gives a secret away out of this one.
+    playerLoot = {
+        { 'antique_coin', 'Antique coin', 'common' },
+        { 'gold_tooth', 'Gold tooth', 'uncommon' },
+        { 'pocket_watch', 'Pocket watch', 'rare' },
+        { 'mourning_ring', 'Mourning ring', 'rare' },
+    },
 }

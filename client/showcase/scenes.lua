@@ -100,17 +100,18 @@ end
 --------------------------------------------------------------------------------
 
 ---High over the graves, and down towards the one it is all about.
-local function establish(title, text, small)
+---@param longer? number extra milliseconds for the words to be read
+local function establish(title, text, small, longer)
     plot(nil)
     Stage.shovel(nil)
     local away = open(3.0, -14.0)
     Stage.put(Stage.lead, away, at(0.0, 0.0))
-    shot({ from = at(9.0, -26.0, 17.0), to = at(4.0, -13.0, 5.5), look = at(0.0, 2.0, 0.5), fov = 50.0, fovTo = 40.0, ms = 11000, free = true })
+    shot({ from = at(9.0, -26.0, 17.0), to = at(4.0, -13.0, 5.5), look = at(0.0, 2.0, 0.5), fov = 50.0, fovTo = 40.0, ms = 11000 + (longer or 0), free = true })
     FX.dread(35)
     bell()
     fadeIn(2500)
     hold(1800)
-    local extra = explains and 1500 or 0
+    local extra = longer or (explains and 1500 or 0)
     ui('title', { title = title, text = text, small = small, ms = 5000 + extra })
     hold(3500 + extra)
     FX.lightning()
@@ -892,35 +893,29 @@ end
 -- The players' video. Nothing that lives in the ground is seen.
 --------------------------------------------------------------------------------
 
----The cemetery's own brochure, which was written to give nothing away.
-local function leaflet()
-    local text = json.decode(LoadResourceFile(cache.resource, 'locales/en.json') or 'null')
-    if not text or not text.brochure_name then return end
-    plot(nil)
-    local panels = {}
-    for i = 1, 6 do panels[i] = text['brochure_' .. i] end
-    ui('wide', { on = false })
-    shot({ from = at(3.0, -11.0, 1.4), to = at(2.4, -10.0, 1.4), look = at(0.0, 0.0, 1.0), fov = 44.0, ms = 12000 })
-    SendNUIMessage({ action = 'brochure', brochure = {
-        name = text.brochure_name, place = text.brochure_place, tagline = text.brochure_tagline, take = text.brochure_take,
-        panels = panels, small = text.brochure_small, hint = '',
-    } })
-    hold(300)
-    fadeIn(900)
-    hold(3600)
-    ui('unfold', { side = 1 })
-    FX.sound('dirt', { volume = 0.15, rate = 1.8 })
-    hold(5200)
-    fadeOut(700)
-    SendNUIMessage({ action = 'brochure' })
-    hold(100)
-    ui('wide', { on = true })
-end
-
 local function teaserDig()
     plot({ progress = 0.05 })
-    montage(function() caption('Bring a shovel', 'And somebody you trust.', 4500) end)
+    montage(function() caption('Bring a shovel and a flashlight', 'It gets very dark out there. Somebody you trust helps too.', 6500) end)
     fadeOut(500)
+end
+
+---What there is to be had. The coffin is open, but nobody looks in.
+local function finds()
+    Stage.shovel(nil)
+    plot({ progress = 1.0, opened = true })
+    Stage.moonlight()
+    kneel(at(0.0, 0.0), workSpot())
+    shot({ from = at(-1.6, -1.5, 1.0), to = at(-1.3, -1.0, 1.1), look = at(0.9, 0.0, 0.6), fov = 44.0, ms = 10000 })
+    fadeIn(500)
+    FX.sound('dirt', { volume = 0.4, rate = 1.2 })
+    caption('Some people were buried with nice things', 'Old coins, gold, keepsakes. What you dig up, you keep.', 6500)
+    hold(1200)
+    ui('loot', { items = config.playerLoot })
+    hold(#config.playerLoot * 420)
+    FX.sound('treasure', { volume = 0.9 })
+    hold(3600)
+    fadeOut(700)
+    ui('loot')
 end
 
 ---He is not alone, and that is all anybody gets to know.
@@ -1040,10 +1035,10 @@ return {
     players = {
         name = 'For players', about = 'A short teaser that gives nothing away',
         scenes = explained({
-            { name = 'Title', run = function() establish('Hill Valley Cemetery', 'Your last address with an ocean view.') end },
-            { name = 'Brochure', run = leaflet },
+            { name = 'Title', run = function() establish('Introducing grave robbing', 'Looking for some great finds? The dead don\'t need them anymore... or do they?', nil, 3000) end },
             { name = 'He arrives', run = function() arrive('Visit in daylight', 'After dark, management takes no responsibility for what you see, or for what sees you.') end },
             { name = 'Digging', run = teaserDig },
+            { name = 'The finds', run = finds },
             { name = 'Not alone', run = watched },
             { name = 'The lid', run = theLastBlow },
             { name = 'End title', run = invitation },
