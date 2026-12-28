@@ -59,6 +59,21 @@ return {
         return false
     end,
 
+    -- Your own phone, used when "My own" is chosen as the photo gallery on the Immersion page of /graveadmin.
+    -- Runs on the server after a selfie with a body.
+    --
+    --   src    number   the player
+    --   url    string?  link to the photo, when an upload key is set (see README.md), otherwise nil
+    --   image  string   the photo itself, as data:image/jpeg;base64,...
+    --
+    -- Return true when it was saved. The player is told then. Example, with the names from the documentation of your phone:
+    --
+    --   exports['my_phone']:AddPhoto(src, url)
+    --   return true
+    customGallery = function(src, url, image)
+        return false
+    end,
+
     -- Called after loot has been handed out. Hook XP, reputation, achievements etc. here.
     ---@param source number
     ---@param items { name: string, count: number, tier: string }[]

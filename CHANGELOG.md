@@ -7,6 +7,7 @@ The version is in `fxmanifest.lua`. Where a version changed an item, compare `in
 Changed item: `antipsychotics`. Add the `prop` line from `install/items.lua` to yours and restart the whole server.
 
 - Added: six poses for the selfie with the body, one of them lying down next to it. Players nearby see the phone.
+- Added: the selfie is taken from the phone, with both faces in view, and can be saved to the gallery of lb-phone, 17mov Phone, NPWD or your own phone. It needs an upload key: see README.md.
 - Added: a pill bottle in the hand of whoever takes a pill. Players nearby see it too.
 - Changed: the bodies look long dead: seven of them, rotten, in burial clothes, and they do not blink. The old ones are in a comment in `config/client.lua`.
 - Added: flies, buzzing and bad air around the bodies, and a cough when one comes out. `smell` in `config/client.lua` changes it or turns it off; the buzzing has a switch and a volume under Immersion.

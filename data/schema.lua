@@ -113,6 +113,10 @@ return {
             { key = 'voices', type = 'bool', default = true, label = 'Character voice lines', help = 'Your character swears and panics using Rockstar voice recordings.' },
             { key = 'subtitles', type = 'bool', default = false, label = 'Subtitles for the Vinewood Zombie and the reverend', help = 'Not finished: lines without a transcript use the text in the player\'s own game. See TODO.md.' },
             { key = 'music', type = 'bool', default = true, label = 'Rockstar chase music', help = 'Plays the Halloween score during zombie and ghost chases.' },
+            { key = 'gallery', type = 'select', default = 'auto', label = 'Save selfies to the phone', help = 'Puts the photo with a body in the gallery of the player\'s phone. Needs an upload key, see README.md.', options = {
+                { value = 'auto', label = 'Whichever phone is running' }, { value = 'off', label = 'Off' }, { value = 'lb-phone', label = 'lb-phone' },
+                { value = '17mov_Phone', label = '17mov Phone' }, { value = 'npwd', label = 'NPWD' }, { value = 'custom', label = 'My own, customGallery in config/server.lua' },
+            } },
             { key = 'epitaphs', type = 'bool', default = true, label = 'Headstone inscriptions' },
             { key = 'hole', type = 'bool', default = true, label = 'Painted hole in the ground', help = 'Switch this off if games crash near open graves. The coffin then comes up through the grass, next to the dirt pile.' },
             { key = 'cinematic', type = 'bool', default = true, label = 'Cinematic camera on opening' },

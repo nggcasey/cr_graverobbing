@@ -6,6 +6,7 @@ local Scene = require 'client.scene'
 local Detect = require 'client.detect'
 local Scares = require 'client.scares'
 local Selfie = require 'client.selfie'
+local Photos = require 'client.photos'
 local Corpse = require 'client.corpse'
 local Mind = require 'client.mind'
 local Insight = require 'client.insight'
@@ -677,11 +678,16 @@ local function selfie(pose)
     if not body then return end
 
     setTool(true) -- nearby players see the phone too
-    local undo = Selfie.strike(pose, body)
-    FX.subtitle(locale('selfie_cheese'), 2000)
-    local reply = work(2400) and ask('selfie', session)
+    local undo, snap = Selfie.strike(pose, body)
+    FX.subtitle(locale('selfie_cheese'), 1600)
+    local ready = work(1700)
+    local clear = ready and snap()
+    local reply = ready and work(700) and ask('selfie', session)
     if reply then
         session.selfied = true
+        if clear and reply.photo then
+            Photos.take(function() return lib.callback.await('cr_graverobbing:photo', false, session.token) end)
+        end
         PlaySoundFrontend(-1, 'Camera_Shoot', 'Phone_Soundset_Franklin', false)
         FX.flash('scare', 0.35)
         Wait(900)

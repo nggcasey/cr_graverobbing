@@ -167,9 +167,102 @@ local function picture(ped, body, down)
     return cam
 end
 
+-- What of the player can get in the way of the body behind them: bone and thickness.
+local THICK = { { 31086, 0.15 }, { 24818, 0.24 }, { 11816, 0.2 }, { 58271, 0.12 }, { 51826, 0.12 }, { 63931, 0.09 }, { 36864, 0.09 }, { 28422, 0.1 }, { 28252, 0.08 } }
+-- What can get in the way of their own face: the hand and the arm that hold the phone.
+local ARM = { { 28422, 0.1 }, { 28252, 0.08 } }
+
+---How far a line of sight stays clear of these parts. Below zero, one of them is in the way.
+local function clearance(from, to, parts)
+    local line, least = to - from, 1.0
+    local size = line.x * line.x + line.y * line.y + line.z * line.z
+    for i = 1, #parts do
+        local off = parts[i].at - from
+        local t = math.max(0.0, math.min(1.0, (off.x * line.x + off.y * line.y + off.z * line.z) / size))
+        least = math.min(least, #(off - line * t) - parts[i].thick)
+    end
+    return least
+end
+
+local function partsOf(ped, list)
+    local parts = {}
+    for i = 1, #list do parts[i] = { at = bone(ped, list[i][1]), thick = list[i][2] } end
+    return parts
+end
+
+---The view that shows both heads, seen from `eye`.
+---@return vector3 look, number fov
+local function bothIn(eye, face, dead)
+    local a, b = face - eye, dead - eye
+    local far, near = #b, #a
+    local ahead = a / near + b / far
+    ahead = ahead / #ahead
+    local flat = math.max(0.001, math.sqrt(ahead.x * ahead.x + ahead.y * ahead.y))
+    local right = vec3(ahead.y / flat, -ahead.x / flat, 0.0)
+    local up = vec3(right.y * ahead.z, -right.x * ahead.z, right.x * ahead.y - right.y * ahead.x)
+    local half = 0.0
+    for _, v in ipairs({ a, b }) do
+        local deep = math.max(0.05, v.x * ahead.x + v.y * ahead.y + v.z * ahead.z)
+        local x, y = math.abs(v.x * right.x + v.y * right.y) / deep, math.abs(v.x * up.x + v.y * up.y + v.z * up.z) / deep
+        local room = 0.24 / deep -- a head, and some air around it
+        half = math.max(half, y + room, (x + room) / 1.6)
+    end
+    return eye + ahead, math.deg(math.atan(half)) * 2.0
+end
+
+---Where the phone takes the picture from: at arm's length, with the face of the player and that of the body both in view,
+---nothing in between, and never in the ground. Tries the best places first.
+---@return vector3? eye, vector3? look, number? fov
+local function frame(ped, body, down)
+    local face, dead = bone(ped, HEAD) + vec3(0.0, 0.0, 0.03), bone(body, HEAD) + vec3(0.0, 0.0, 0.1)
+    local whole, arm = partsOf(ped, THICK), partsOf(ped, ARM)
+    local ahead, options = GetEntityForwardVector(ped), {}
+
+    local function consider(eye, cost)
+        local look, fov = bothIn(eye, face, dead)
+        if fov > 85.0 then cost = cost + (fov - 85.0) * 5.0 end
+        if clearance(eye, dead, whole) < 0.0 then cost = cost + 400.0 end
+        if clearance(eye, face, arm) < 0.0 then cost = cost + 200.0 end
+        options[#options + 1] = { eye = eye, look = look, fov = math.max(38.0, math.min(85.0, fov)), cost = cost + fov * 0.6 }
+    end
+
+    if down then
+        local middle, side = (face + dead) / 2, vec3(-down.y, down.x, 0.0)
+        for back = 2, 8, 2 do
+            for across = -4, 4, 2 do
+                for height = 8, 12, 2 do
+                    consider(middle - down * (back / 10) + side * (across / 10) + vec3(0.0, 0.0, height / 10), back * 2 + math.abs(across) * 3)
+                end
+            end
+        end
+    else
+        for turn = -60, 60, 15 do
+            local s, c = math.sin(math.rad(turn)), math.cos(math.rad(turn))
+            local way = vec3(ahead.x * c - ahead.y * s, ahead.x * s + ahead.y * c, 0.0)
+            for tilt = 10, 60, 10 do
+                for reach = 7, 11, 2 do
+                    local rise = math.rad(tilt)
+                    consider(face + way * (reach / 10 * math.cos(rise)) + vec3(0.0, 0.0, reach / 10 * math.sin(rise)), math.abs(turn) * 0.5 + math.abs(tilt - 30) * 0.5)
+                end
+            end
+        end
+    end
+    table.sort(options, function(a, b) return a.cost < b.cost end)
+
+    local function seen(eye, to)
+        local handle = StartExpensiveSynchronousShapeTestLosProbe(eye.x, eye.y, eye.z, to.x, to.y, to.z, 1 | 16, ped, 4)
+        local _, hit = GetShapeTestResult(handle)
+        return hit ~= 1 and hit ~= true
+    end
+    for i = 1, math.min(#options, 40) do
+        local o = options[i]
+        if o.eye.z > FX.land(o.eye.x, o.eye.y, o.eye.z) + 0.3 and seen(o.eye, face) and seen(o.eye, dead) then return o.eye, o.look, o.fov end
+    end
+end
+
 ---Gets the player into a pose, with the phone out. Always call the function it returns, also when it did not work out.
 ---@param choice table one of `selfies` in config/client.lua
----@return fun() undo
+---@return fun() undo, fun(): boolean snap switches to what the phone sees, ready for the photo; false when there is no clear view
 function Selfie.strike(choice, body)
     local ped = cache.ped
     local here = GetEntityCoords(ped)
@@ -198,10 +291,38 @@ function Selfie.strike(choice, body)
             DestroyCam(cam, false)
         end
         FX.delete(phone)
+        TaskClearLookAt(ped)
         if IsPedDeadOrDying(ped, true) then return FreezeEntityPosition(ped, false) end
         if down then return stand() end
         FreezeEntityPosition(ped, false)
         ClearPedTasks(ped)
+    end
+
+    local function snap()
+        if over then return false end
+        local ok, eye, look, fov = pcall(frame, ped, body, down)
+        if not ok then lib.print.error(('no picture: %s'):format(eye)) end
+        if not ok or not eye then return false end
+
+        local lens = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', eye.x, eye.y, eye.z, 0.0, 0.0, 0.0, fov, false, 2)
+        PointCamAtCoord(lens, look.x, look.y, look.z)
+        SetCamNearClip(lens, 0.05)
+        SetCamActive(lens, true)
+        RenderScriptCams(true, false, 0, true, false)
+        if cam then DestroyCam(cam, false) end
+        cam = lens
+        if phone then SetEntityVisible(phone, false, false) end -- it is the camera now
+        TaskLookAtCoord(ped, eye.x, eye.y, eye.z, 6000, 2048, 3)
+        ClearPrints()
+        CreateThread(function()
+            while not over do
+                HideHudAndRadarThisFrame()
+                DrawLightWithRange(eye.x, eye.y, eye.z, 255, 244, 230, 4.0, 1.2) -- the light of the phone
+                Wait(0)
+            end
+        end)
+        hold(500)
+        return true
     end
 
     local ok, err = pcall(function()
@@ -238,7 +359,7 @@ function Selfie.strike(choice, body)
     end)
     if not ok then lib.print.error(('the selfie failed: %s'):format(err)) end
     if IsScreenFadedOut() or IsScreenFadingOut() then DoScreenFadeIn(300) end
-    return undo
+    return undo, snap
 end
 
 return Selfie

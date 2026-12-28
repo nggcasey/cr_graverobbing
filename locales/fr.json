@@ -63,6 +63,7 @@
   "selfie_zombies": "~r~Il n'avait pas donné son accord pour cette photo. Ses amis non plus.",
   "selfie_police": "~y~Quelqu'un a vu le flash.",
   "selfie_haunt": "~c~Regarde la photo. Il se tient derrière toi.",
+  "photo_saved": "La photo est dans la galerie de ton téléphone.",
   "dead_text": "~c~Ton téléphone vibre. Tu ne connais pas le numéro. Personne ne le connaît.",
   "dead_text_1": "personne ne m'avait pris en photo depuis des années. je t'ai envoyé $%d. je n'en aurai pas besoin",
   "dead_text_2": "tu as eu mon bon profil. c'est le seul qui me reste. $%d pour toi",

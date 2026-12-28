@@ -7,6 +7,7 @@ local Security = require 'server.security'
 local Sessions = require 'server.sessions'
 local Mind = require 'server.mind'
 local Police = require 'server.police'
+local Photos = require 'server.photos'
 local Wallet = require 'server.wallet'
 local Language = require 'server.language'
 
@@ -46,7 +47,7 @@ local function snapshot()
     for _, grave in pairs(Store.graves) do perCemetery[grave.cemetery] = (perCemetery[grave.cemetery] or 0) + 1 end
     return {
         settings = Store.settings, loot = Store.loot, cemeteries = Store.cemeteryList(), graveCounts = perCemetery,
-        chapel = Store.chapel ~= nil, overview = Sessions.overview(), police = exports.qbx_core:GetDutyCountType('leo') or 0, dispatch = Police.status(),
+        chapel = Store.chapel ~= nil, overview = Sessions.overview(), police = exports.qbx_core:GetDutyCountType('leo') or 0, dispatch = Police.status(), gallery = Photos.status(),
     }
 end
 
