@@ -7,6 +7,7 @@ local assets = require 'config.client'
 local State = require 'client.state'
 local FX = require 'client.fx'
 local Hole = require 'client.hole'
+local Corpse = require 'client.corpse'
 
 local Scene = { list = {} }
 
@@ -225,6 +226,8 @@ local LIES_ON = {
 local function layOut(scene)
     local body, at, heading = scene.body, scene.bodyAt, scene.data.heading
     CreateThread(function()
+        Corpse.dress(body, scene.bodyLook)
+        if not DoesEntityExist(body) then return end
         local _, _, _, up, pitch, roll = lean(at.x, at.y, at.z + 1.0, heading)
         SetEntityCoordsNoOffset(body, at.x + up.x, at.y + up.y, at.z + up.z, false, false, false)
         SetEntityRotation(body, pitch, roll, heading, 2, true)
@@ -356,11 +359,10 @@ local function pose(scene)
 
     if data.body and not scene.body then
         -- laid out beside the coffin, on the side the robber works from
-        local models = FX.models(assets.peds.bodies)
-        local model = #models > 0 and models[data.body % #models + 1]
+        local look = Corpse.pick(data.body)
         local spot = vec3(x, y, 0.0) + right * 2.1
         local land = FX.land(spot.x, spot.y, data.z)
-        local body = model and FX.ped(model, spot.x, spot.y, land, data.heading)
+        local body = look and Corpse.create(look, spot.x, spot.y, land, data.heading)
         if body then
             SetEntityCoordsNoOffset(body, spot.x, spot.y, land + 1.0, false, false, false)
             SetEntityInvincible(body, true)
@@ -371,7 +373,7 @@ local function pose(scene)
             SetEntityCollision(body, false, false)
             SetEntityVisible(body, false, false)
             FX.anim(body, 'dead', 'dead_a', 1, -1, 1000.0)
-            scene.body, scene.bodyModel, scene.bodyAt = body, model, vec3(spot.x, spot.y, land)
+            scene.body, scene.bodyLook, scene.bodyAt = body, look, vec3(spot.x, spot.y, land)
             layOut(scene)
         end
     end
@@ -424,11 +426,11 @@ function Scene.coffin(id)
 end
 
 ---The body lifted out of a grave, if this client can see it.
----@return number? ped, vector3? at, number? model
+---@return number? ped, vector3? at, string|table|nil look an entry of `peds.bodies`
 function Scene.body(id)
     local scene = Scene.list[id]
     if not scene or not scene.body then return end
-    return scene.body, scene.bodyAt, scene.bodyModel
+    return scene.body, scene.bodyAt, scene.bodyLook
 end
 
 ---Kills the lantern for a while (one of the small scares).

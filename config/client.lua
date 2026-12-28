@@ -60,8 +60,36 @@ return {
         -- Used when the DLC ghosts above are not in your game build.
         ghostFallback = { 'u_f_y_corpse_01', 'u_f_m_corpse_01' },
         crow = { 'a_c_crow' },
-        -- What gets lifted out of coffins.
-        bodies = { 'u_f_m_corpse_01', 'u_f_y_corpse_01', 'u_f_y_corpse_02', 'u_m_y_corpse_01' },
+        -- What gets lifted out of coffins: names of peds, or looks for a freemode character (see client/corpse.lua).
+        -- eyes: 27 demon, 28 infected, 30 undead, 31 zombie. paint: number and strength. clothes: component = { drawable, texture }.
+        -- For the fresh bodies from the morgue: { 'u_f_m_corpse_01', 'u_f_y_corpse_01', 'u_f_y_corpse_02', 'u_m_y_corpse_01' }
+        bodies = {
+            'u_m_o_filmnoir', -- long dead, in a pinstripe suit
+            { -- black suit and tie, skin like cracked clay
+                body = 'male', mother = 21, father = 0, eyes = 31, hair = 0, old = true, paint = { 47, 0.9 },
+                clothes = { [3] = { 1, 0 }, [4] = { 25, 0 }, [6] = { 10, 0 }, [7] = { 28, 2 }, [8] = { 31, 0 }, [11] = { 28, 0 } },
+            },
+            { -- blouse and pencil skirt, gray and hollow
+                body = 'female', mother = 25, father = 4, eyes = 30, hair = 15, old = true, paint = { 45, 0.9 },
+                clothes = { [3] = { 0, 0 }, [4] = { 7, 0 }, [6] = { 6, 0 }, [7] = { 0, 0 }, [8] = { 14, 0 }, [11] = { 27, 0 } },
+            },
+            { -- brown pinstripes, the skull starts to show
+                body = 'male', mother = 28, father = 9, eyes = 30, hair = 15, paint = { 42, 0.75 },
+                clothes = { [3] = { 1, 0 }, [4] = { 20, 3 }, [6] = { 10, 0 }, [7] = { 0, 0 }, [8] = { 31, 0 }, [11] = { 20, 3 } },
+            },
+            { -- a flapper from the twenties, down to the teeth
+                body = 'female', mother = 31, father = 2, eyes = 31, hair = 7, paint = { 58, 0.9 },
+                clothes = { [3] = { 16, 2 }, [4] = { 15, 0 }, [6] = { 6, 0 }, [7] = { 0, 0 }, [8] = { 14, 0 }, [11] = { 21, 2 } },
+            },
+            { -- gray suit, the skin comes off in strips
+                body = 'male', mother = 23, father = 12, eyes = 28, hair = 20, old = true, paint = { 63, 1.0 },
+                clothes = { [3] = { 1, 0 }, [4] = { 25, 1 }, [6] = { 10, 0 }, [7] = { 0, 0 }, [8] = { 31, 0 }, [11] = { 24, 0 } },
+            },
+            { -- blazer and suit trousers, no nose left
+                body = 'female', mother = 36, father = 6, eyes = 30, hair = 10, old = true, paint = { 43, 0.8 },
+                clothes = { [3] = { 6, 0 }, [4] = { 6, 0 }, [6] = { 29, 0 }, [7] = { 0, 0 }, [8] = { 38, 0 }, [11] = { 25, 10 } },
+            },
+        },
     },
 
     -- Headstones the admin placement tool cycles through.

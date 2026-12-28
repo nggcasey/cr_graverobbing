@@ -8,6 +8,7 @@ Changed item: `antipsychotics`. Add the `prop` line from `install/items.lua` to 
 
 - Added: six poses for the selfie with the body, one of them lying down next to it. Players nearby see the phone.
 - Added: a pill bottle in the hand of whoever takes a pill. Players nearby see it too.
+- Changed: the bodies look long dead: seven of them, in burial clothes. The old ones are in a comment in `config/client.lua`.
 - Changed: a selfie only ends in a jump scare some of the time, 35% by default. That is under General.
 - Changed: the reverend blesses the player first, and hands over the money when he has finished talking.
 - Fixed: jump scares by the body stared at bare ground, and the view could end up in the ground while the player was getting up.

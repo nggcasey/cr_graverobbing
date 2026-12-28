@@ -12,6 +12,7 @@ local Scene = require 'client.scene'
 local State = require 'client.state'
 local Insight = require 'client.insight'
 local Show = require 'client.show'
+local Corpse = require 'client.corpse'
 
 local Scares = {}
 
@@ -339,12 +340,14 @@ function major.jumpscare(ctx)
     direction = direction / math.max(0.01, #direction)
 
     -- loaded before the pause, so the scare lands on time
-    local zombie = FX.ped(models[math.random(#models)], target.x, target.y, target.z - 6.0, 0.0)
+    local face = models[math.random(#models)]
+    local zombie = Corpse.create(face, target.x, target.y, target.z - 6.0, 0.0)
     if not zombie then return minor.whisper() end
     SetEntityVisible(zombie, false, false)
     SetEntityCollision(zombie, false, false)
     FreezeEntityPosition(zombie, true)
     SetEntityInvincible(zombie, true)
+    Corpse.dress(zombie, face)
     FX.anim(zombie, 'melee@unarmed@streamed_core', 'heavy_punch_a', 1, -1, 1000.0, 0.15)
 
     local cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', eye.x, eye.y, eye.z, 0.0, 0.0, 0.0, 48.0, false, 2)
@@ -1203,7 +1206,7 @@ end
 --------------------------------------------------------------------------------
 
 ---@param name string
----@param ctx { scene?: string, amount?: number, imagined?: boolean, at?: vector3, model?: number, body?: number }
+---@param ctx { scene?: string, amount?: number, imagined?: boolean, at?: vector3, model?: number|string|table, body?: number }
 function Scares.play(name, ctx)
     local scare = minor[name] or major[name]
     if not scare then return end
